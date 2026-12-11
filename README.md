@@ -152,7 +152,17 @@ python -m pytest
 
 Eles cobrem a detecção de idioma, as regras de classificação, a geração de respostas (incluindo retry da OpenAI) e os códigos de erro da API.
 
-O GitHub Actions roda os testes em Python 3.11 e 3.13 a cada push na `main` e em cada pull request (`.github/workflows/tests.yml`).
+### Qualidade de código
+
+O projeto usa o **ruff** para lint e formatação e o **mypy** para checar os type hints. A configuração está em `pyproject.toml`:
+
+```bash
+ruff check .          # lint
+ruff format .         # formatação
+mypy                  # tipos (app/ e evaluation/)
+```
+
+O GitHub Actions roda os testes em Python 3.11 e 3.13, o ruff, o mypy e o build da imagem Docker a cada push na `main` e em cada pull request (`.github/workflows/tests.yml`).
 
 ---
 
@@ -230,7 +240,9 @@ email-classifier/
 │   ├── test_language.py
 │   ├── test_rate_limit.py
 │   └── test_replier.py
+├── pyproject.toml
 ├── requirements.txt
+├── requirements-dev.txt
 ├── README.md
 ├── static
 │   ├── app.js
