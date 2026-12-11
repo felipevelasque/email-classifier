@@ -1,5 +1,7 @@
 ## Email Auto Classifier
 
+[![Testes](https://github.com/felipevelasque/email-classifier/actions/workflows/tests.yml/badge.svg)](https://github.com/felipevelasque/email-classifier/actions/workflows/tests.yml)
+
 Aplicação web que classifica e-mails automaticamente em **Produtivo** ou **Improdutivo**, sugerindo respostas automáticas baseadas no conteúdo.  
 O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)** para oferecer alta precisão e explicabilidade.
 
@@ -109,11 +111,13 @@ http://localhost:8000
 Os testes usam **pytest** e não chamam as APIs externas (Hugging Face e OpenAI são substituídos por dublês):
 
 ```bash
-pip3 install pytest
+pip install -r requirements-dev.txt
 python -m pytest
 ```
 
 Eles cobrem a detecção de idioma, as regras de classificação, a geração de respostas (incluindo retry da OpenAI) e os códigos de erro da API.
+
+O GitHub Actions roda os testes em Python 3.11 e 3.13 a cada push na `main` e em cada pull request (`.github/workflows/tests.yml`).
 
 ---
 
