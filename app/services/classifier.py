@@ -561,10 +561,14 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
 # Pipeline principal
 # ============================================================================
 
-def classify_email(content: str) -> tuple[str, float, list, dict]:
+def classify_email(content: str) -> tuple[str, float | None, list, dict]:
     """
     Retorna: category, confidence, signals, meta_info
-    meta_info: {"used_hf": bool, "overrides": {...}}
+    meta_info: {"used_hf": bool, "decided_by": "modelo" | "regras", "overrides": {...}}
+
+    confidence é a probabilidade que o modelo zero-shot deu para a categoria final.
+    Quando quem decide são as regras (sem Hugging Face, ou quando uma regra troca
+    a categoria do modelo), ela é None: as regras não calculam uma probabilidade.
     """
     text_clean = clean_text(content)
     norm = normalize(text_clean)
@@ -572,6 +576,7 @@ def classify_email(content: str) -> tuple[str, float, list, dict]:
     hf_result = hf_zero_shot(text_clean)
     if hf_result:
         category, confidence = hf_result
+        hf_label, hf_score = hf_result
         used_hf = True
     else:
         category, confidence, _ = rule_classifier(content)
@@ -581,6 +586,12 @@ def classify_email(content: str) -> tuple[str, float, list, dict]:
     signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
 
     # overrides finais (já filtram 'nf' ruído e normalizam os sinais)
-    category, confidence, signals, over_meta = apply_overrides(norm, category, confidence, signals)
+    category, _, signals, over_meta = apply_overrides(norm, category, confidence, signals)
 
-    return category, round(float(confidence), 2), signals, {"used_hf": used_hf, "overrides": over_meta}
+    if used_hf and category == hf_label:
+        decided_by, model_confidence = "modelo", round(float(hf_score), 2)
+    else:
+        decided_by, model_confidence = "regras", None
+
+    meta = {"used_hf": used_hf, "decided_by": decided_by, "overrides": over_meta}
+    return category, model_confidence, signals, meta

@@ -18,9 +18,8 @@ from app.services.classifier import classify_email
     ],
 )
 def test_emails_que_pedem_acao_sao_produtivos(texto):
-    categoria, confianca, _, _ = classify_email(texto)
+    categoria, _, _, _ = classify_email(texto)
     assert categoria == "Produtivo"
-    assert 0 < confianca <= 1
 
 
 @pytest.mark.parametrize(
@@ -53,14 +52,30 @@ def test_sinais_sem_duplicatas():
     assert len(sinais) == len(set(sinais))
 
 
-def test_problema_detectado_tem_confianca_minima(monkeypatch):
-    # O modelo devolve Produtivo com confiança baixa; um erro explícito deve elevar para 0.80.
+def test_confianca_vem_do_modelo_quando_ele_decide(monkeypatch):
+    # A regra de problema confirma a categoria do modelo: a confiança é a do modelo, sem piso artificial.
     monkeypatch.setattr(classifier, "hf_zero_shot", lambda _texto: ("Produtivo", 0.55))
     categoria, confianca, _, info = classify_email("o sistema está com erro")
     assert categoria == "Produtivo"
-    assert confianca >= 0.80
+    assert confianca == 0.55
     assert info["used_hf"] is True
+    assert info["decided_by"] == "modelo"
     assert info["overrides"]["issue_detected"] is True
+
+
+def test_sem_confianca_quando_regra_troca_a_categoria_do_modelo(monkeypatch):
+    monkeypatch.setattr(classifier, "hf_zero_shot", lambda _texto: ("Produtivo", 0.90))
+    categoria, confianca, _, info = classify_email("Problema resolvido, pode desconsiderar.")
+    assert categoria == "Improdutivo"
+    assert confianca is None
+    assert info["decided_by"] == "regras"
+
+
+def test_sem_confianca_quando_so_as_regras_decidem():
+    _, confianca, _, info = classify_email("Bom dia, o sistema está com erro. Podem verificar?")
+    assert confianca is None
+    assert info["used_hf"] is False
+    assert info["decided_by"] == "regras"
 
 
 def test_usa_regras_quando_hugging_face_nao_esta_configurado():

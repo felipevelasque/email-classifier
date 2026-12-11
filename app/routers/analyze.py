@@ -104,6 +104,7 @@ def analyze(
         "language": lang,
         "signals": signals,
         "used_hf": info.get("used_hf", False),
+        "decided_by": info.get("decided_by", "regras"),
         "used_openai": used_openai,
         "fallbacks": fallbacks,
         "overrides": info.get("overrides"),
