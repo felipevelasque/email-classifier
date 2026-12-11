@@ -54,6 +54,7 @@ O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)**, 
   - Unidecode (normalização de texto)
   - Python JSON Logger (logs estruturados)
   - Uvicorn (servidor ASGI)
+  - Docker e Docker Compose
 
 ---
 
@@ -103,6 +104,19 @@ uvicorn app.main:app --reload
 ```bash 
 http://localhost:8000
 ```
+
+---
+
+## Rodar com Docker
+
+Com o Docker instalado, um comando constrói a imagem e sobe o app em http://localhost:8000:
+```bash
+docker compose up --build
+```
+
+O `.env` é opcional. Sem ele, o app classifica só com as regras e responde com os templates, sem chamar nenhuma API paga. Para usar as chaves, crie o `.env` como no passo 4 acima antes de subir o contêiner.
+
+A imagem roda sem root, aceita a porta pela variável `PORT` (padrão `8000`) e tem um healthcheck em `/healthz`. A CI constrói a imagem e testa o `/healthz` em todo PR.
 
 ---
 
