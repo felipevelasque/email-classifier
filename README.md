@@ -38,6 +38,7 @@ O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)**, 
     - Formato não suportado ou PDF corrompido → `415 Unsupported Media Type`  
     - Arquivo maior que o limite (`MAX_UPLOAD_MB`, padrão 2MB) → `413 Arquivo muito grande`  
     - Requisição inválida (campo errado) → `422 Unprocessable Entity`
+    - Mais análises que o limite por IP (`RATE_LIMIT_PER_MINUTE`, padrão 10 por minuto) → `429 Too Many Requests`
 
 ---
 
@@ -93,6 +94,7 @@ cp .env.example .env
 | `HF_ZEROSHOT_MODEL` | Modelo zero-shot do Hugging Face | `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` |
 | `MAX_UPLOAD_MB` | Tamanho máximo do arquivo enviado | `2` |
 | `MAX_TEXT_CHARS` | Caracteres analisados por e-mail | `50000` |
+| `RATE_LIMIT_PER_MINUTE` | Análises por IP por minuto (`0` desliga) | `10` |
 
 5. Execute o servidor
 ```bash 
@@ -103,6 +105,14 @@ uvicorn app.main:app --reload
 ```bash 
 http://localhost:8000
 ```
+
+---
+
+## Segurança
+
+- **Limite de requisições:** cada análise pode chamar a OpenAI, que é paga. A rota `/api/analyze` aceita até `RATE_LIMIT_PER_MINUTE` análises por IP por minuto e responde `429` com `Retry-After` depois disso. O contador fica em memória, então vale por processo: com vários workers ou instâncias, cada um conta separado. Ele não substitui um limite de gastos configurado na conta da OpenAI.
+- **Prompt injection:** o e-mail vai para a LLM entre `<email>` e `</email>`, e o prompt do sistema manda ignorar instruções escritas dentro dele. Tags `<email>` no texto são removidas para que o e-mail não feche o bloco. A categoria é decidida pelo classificador, não pela LLM, e a resposta aparece num campo de texto, sem ser interpretada como HTML. Isso reduz o risco, mas não o elimina: uma LLM ainda pode seguir instruções do e-mail.
+- **Nome do arquivo:** o front-end mostra o nome do arquivo com `textContent`, então um nome com HTML aparece como texto e não é executado.
 
 ---
 
@@ -177,6 +187,7 @@ email-classifier/
 │   ├── test_avaliacao.py
 │   ├── test_classifier.py
 │   ├── test_language.py
+│   ├── test_rate_limit.py
 │   └── test_replier.py
 ├── requirements.txt
 ├── README.md

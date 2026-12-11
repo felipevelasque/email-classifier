@@ -1,7 +1,9 @@
 # app/routers/analyze.py
 import time, math
 import logging
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
+
+from app.core.rate_limit import rate_limit
 
 from app.core.settings import MAX_TEXT_CHARS, MAX_UPLOAD_MB
 from app.services.classifier import read_txt_pdf, classify_email, clean_text, detect_language
@@ -16,7 +18,7 @@ router = APIRouter(prefix="/api")
 # Rota síncrona (def, não async def): as chamadas ao Hugging Face e à OpenAI são
 # bloqueantes, então o FastAPI roda a rota num thread pool e o servidor continua
 # atendendo outras requisições enquanto espera as APIs.
-@router.post("/analyze", response_model=AnalyzeResponse)
+@router.post("/analyze", response_model=AnalyzeResponse, dependencies=[Depends(rate_limit)])
 def analyze(
     email_file: UploadFile | None = File(None),
     email_text: str | None = Form(None),
