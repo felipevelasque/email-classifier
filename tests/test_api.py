@@ -43,6 +43,9 @@ def test_analisa_texto_colado():
     assert corpo["meta"]["language"] == "pt"
     assert corpo["meta"]["used_openai"] is False
     assert corpo["meta"]["fallbacks"] == ["templates"]
+    # Sem Hugging Face, quem decide são as regras, e elas não calculam confiança.
+    assert corpo["confidence"] is None
+    assert corpo["meta"]["decided_by"] == "regras"
 
 
 def test_analisa_arquivo_txt():

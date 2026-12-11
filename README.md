@@ -13,7 +13,7 @@ O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)**, 
 - **Produtivo**: requer ação/resposta específica (ex.: erro no sistema, solicitação de prazo, status de chamado).
 - **Improdutivo**: não requer ação (ex.: agradecimentos, felicitações, newsletters).
 - **Gerar respostas automáticas** contextualizadas, de forma natural, utilizando **LLMs** com fallback para **templates prontos**.
-- **Exibir resultados na interface** com categoria, sinais detectados, nível de confiança e resposta sugerida.
+- **Exibir resultados na interface** com categoria, sinais detectados, quem decidiu (modelo ou regras) e resposta sugerida.
 
 ---
 
@@ -23,7 +23,7 @@ O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)**, 
 - Campo de texto para colar conteúdo de e-mail  
 - Classificação híbrida (Regras + Hugging Face + OpenAI)  
 - Resposta automática gerada pela IA  
-- Visualização de **categoria (badge)**, **confiança (progress bar)** e **sinais detectados (chips)**  
+- Visualização de **categoria (badge)**, **sinais detectados (chips)** e **confiança do modelo (progress bar)**, que só aparece quando a categoria vem do Hugging Face  
 - Overrides inteligentes:
     - Agradecimento sem pedido → Improdutivo  
     - Marketing/newsletter → Improdutivo  
@@ -119,6 +119,17 @@ docker compose up --build
 O `.env` é opcional. Sem ele, o app classifica só com as regras e responde com os templates, sem chamar nenhuma API paga. Para usar as chaves, crie o `.env` como no passo 4 acima antes de subir o contêiner.
 
 A imagem roda sem root, aceita a porta pela variável `PORT` (padrão `8000`) e tem um healthcheck em `/healthz`. A CI constrói a imagem e testa o `/healthz` em todo PR.
+
+---
+
+## Confiança
+
+A resposta da API traz `confidence` e `meta.decided_by`:
+
+- **`decided_by: "modelo"`:** a categoria veio do modelo zero-shot do Hugging Face, e `confidence` é a probabilidade que o modelo deu para ela.
+- **`decided_by: "regras"`:** a categoria veio das regras, porque não há `HF_API_TOKEN` ou porque uma regra trocou a categoria do modelo. Nesse caso, `confidence` é `null` e a interface mostra "Decidido pelas regras".
+
+As regras não calculam uma probabilidade. Por isso o app não mostra um número que pareça confiança sem ser.
 
 ---
 

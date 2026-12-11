@@ -14,6 +14,7 @@ const meta = document.getElementById('meta');
 
 const confVal = document.getElementById('confVal');
 const confBar = document.getElementById('confBar');
+const confLabel = document.getElementById('confLabel');
 const rawJson = document.getElementById('rawJson');
 const toggleJsonBtn = document.getElementById('toggleJson');
 
@@ -194,10 +195,14 @@ function renderResult(data) {
   badge.classList.remove('success','neutral');
   badge.classList.add(data.category === 'Produtivo' ? 'success' : 'neutral');
 
-  // confiança (valor + barra)
-  const pct = Math.round((data.confidence || 0) * 100);
-  if (confVal) confVal.textContent = isFinite(pct) ? `${pct}%` : '—';
-  if (confBar) confBar.style.width = isFinite(pct) ? `${pct}%` : '0%';
+  // confiança: só existe quando a categoria veio do modelo (Hugging Face).
+  // Quando as regras decidem, não há probabilidade para mostrar.
+  const hasConf = typeof data.confidence === 'number' && isFinite(data.confidence);
+  const pct = hasConf ? Math.round(data.confidence * 100) : 0;
+  if (confLabel) confLabel.textContent = hasConf ? 'Confiança do modelo' : 'Decidido pelas regras';
+  if (confVal) confVal.textContent = hasConf ? `${pct}%` : '';
+  if (confBar) confBar.parentElement.classList.toggle('hidden', !hasConf);
+  if (confBar) confBar.style.width = `${pct}%`;
 
   // sinais
   chips.innerHTML = '';
@@ -209,7 +214,7 @@ function renderResult(data) {
     const ov = data.meta?.overrides || {};
     const labels = {
       gratitude_no_action: 'Agradecimento',
-      action_over_low_conf: 'Ação baixa conf.',
+      action_over_low_conf: 'Pedido detectado',
       marketing_newsletter: 'Marketing/Newsletter',
       resolved_or_cancelled: 'Resolvido/Cancelado',
       urgency_boost: 'Urgência',
