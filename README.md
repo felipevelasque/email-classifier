@@ -147,30 +147,45 @@ O GitHub Actions roda os testes em Python 3.11 e 3.13 a cada push na `main` e em
 
 ## Avaliação
 
-O arquivo `evaluation/dataset.jsonl` tem 90 e-mails curtos rotulados à mão: 30 em português, 30 em inglês e 30 em espanhol, com 15 Produtivos e 15 Improdutivos em cada idioma. Para medir a acurácia:
+Há dois conjuntos de e-mails curtos, escritos e rotulados com ajuda de IA, em português, inglês e espanhol, com metade Produtivos e metade Improdutivos em cada idioma:
+
+- `evaluation/dataset.jsonl` (**ajuste**, 90 e-mails): usado para encontrar os erros e ajustar as regras.
+- `evaluation/holdout.jsonl` (**teste**, 36 e-mails): escrito antes do ajuste e nunca usado para mexer nas regras, só para medir. É o número que vale.
 
 ```bash
-python -m evaluation.evaluate        # só regras, sem APIs externas
-python -m evaluation.evaluate --hf   # com Hugging Face, se HF_TOKEN estiver definido
+python -m evaluation.evaluate                    # conjunto de ajuste, só regras
+python -m evaluation.evaluate --conjunto teste   # conjunto de teste, só regras
+python -m evaluation.evaluate --hf               # com Hugging Face, se HF_TOKEN estiver definido
 ```
 
-Resultado atual, só com as regras:
+Resultado só com as regras, antes e depois do ajuste:
 
-| | Acurácia |
-|---|---|
-| **Geral** | **68,9%** (62 de 90) |
-| Português | 80,0% |
-| Inglês | 63,3% |
-| Espanhol | 63,3% |
-
-| Classe | Precisão | Recall |
+| Conjunto de teste (36) | Antes | Depois |
 |---|---|---|
-| Produtivo | 61,6% | 100% |
-| Improdutivo | 100% | 37,8% |
+| **Acurácia** | **69,4%** (25 de 36) | **88,9%** (32 de 36) |
+| Improdutivos marcados como Produtivo | 11 de 18 | 2 de 18 |
+| Produtivos marcados como Improdutivo | 0 de 18 | 2 de 18 |
 
-Todos os erros são e-mails Improdutivos classificados como Produtivos: quando nenhuma regra decide, o classificador escolhe Produtivo. Ele erra, por exemplo, em respostas automáticas de ausência, felicitações, avisos de feriado e "desconsiderem o e-mail anterior". O script lista cada erro.
+| Conjunto de ajuste (90) | Antes | Depois |
+|---|---|---|
+| Acurácia | 68,9% (62 de 90) | 100% (90 de 90) |
 
-Limitações: os e-mails são curtos e escritos para este conjunto, e os três idiomas têm casos parecidos. O número com o Hugging Face ainda não foi medido. O teste `tests/test_avaliacao.py` falha se o número de acertos cair abaixo do atual.
+O 100% no conjunto de ajuste não mede a qualidade: as regras foram corrigidas justamente olhando esses erros.
+
+O que mudou:
+- Antes, quando nenhuma regra decidia, o classificador escolhia Produtivo. Agora ele só escolhe Produtivo se houver um pedido, uma pergunta, um problema ou uma cobrança de retorno.
+- Os termos de agradecimento, felicitações, marketing, "resolvido" e "nenhuma ação necessária" estavam quase todos só em português. Agora cobrem também inglês e espanhol, assim como os termos de problemas e de pedidos.
+- Respostas automáticas de ausência ("fora do escritório", "out of office") não contam mais como problema de acesso só porque citam "acesso limitado".
+- "Não foi resolvido" não é mais lido como "resolvido".
+
+Os 4 erros que sobraram no conjunto de teste:
+- *"The export to CSV button does nothing in Safari"* e *"La integración con el ERP dejó de importar pedidos"*: são problemas descritos sem nenhuma palavra que as regras reconhecem.
+- *"Thanks again, the fix works perfectly"*: "fix" é lido como pedido de correção.
+- *"Aviso automático: su contraseña fue cambiada… no necesita hacer nada"*: "contraseña" é lido como problema de acesso.
+
+Eles não foram corrigidos de propósito, para o conjunto de teste continuar servindo como medida. Corrigir esse tipo de caso com mais palavras é um limite das regras. Por isso o próximo passo previsto é usar uma LLM com saída estruturada, com as regras como plano B.
+
+Limitações: os e-mails são curtos, os dois conjuntos foram escritos pela mesma fonte, e 36 e-mails dão uma medida com bastante margem de erro. O número com o Hugging Face ainda não foi medido. O teste `tests/test_avaliacao.py` falha se o número de acertos cair abaixo do atual em qualquer um dos dois conjuntos.
 
 ---
 
@@ -190,7 +205,8 @@ email-classifier/
 │       └── replier.py
 ├── evaluation
 │   ├── dataset.jsonl
-│   └── evaluate.py
+│   ├── evaluate.py
+│   └── holdout.jsonl
 ├── examples
 │   ├── bigfile.txt
 │   ├── empty.txt

@@ -164,9 +164,15 @@ REQUEST_TERMS_RX = _compile_patterns([
     "verificar","poderiam verificar","podem verificar","informar","enviar","mandar",
     "emitir","atualizar","abrir","analisar","corrigir","resolver","processar","gerar",
     # en
+    "preciso","precisamos","gostaria","solicito","por favor","favor","peco que","pedimos","quero",
+    "atualizem","alterem","cancelar","alterar","trocar",
+    # en
     "check","could you","can you","please send","share","provide","issue","update","open","fix","resolve","process","generate",
+    "please","i need","we need","would like","need to","cancel","change","i want",
     # es
     "verificar","podrian","pueden","enviar","mandar","emitir","actualizar","abrir","analizar","corregir","resolver","procesar","generar",
+    "necesito","necesitamos","me gustaria","quisiera","solicito","les pido","pido que","quiero",
+    "actualicen","cambien","cambiar","cancelar",
 ])
 INFO_TERMS_RX = _compile_patterns(["status","prazo","andamento","atualizacao","update","eta","estado","plazo"])
 
@@ -185,25 +191,72 @@ FUNCTIONING_PHRASES_RX = _compile_patterns([
 WELL_WISHES_TERMS_RX = _compile_patterns([
     "espero que estejam bem","espero que esteja bem","otima semana","boa semana",
     "boa jornada","bom trabalho","tenha um bom dia","tenha uma boa semana",
-    "desejo uma otima semana",
+    "desejo uma otima semana","bom fim de semana","bom feriado",
+    "have a great weekend","have a nice weekend","have a great week","best wishes","all the best",
+    "buen fin de semana","buena semana","te deseo lo mejor","les deseo",
 ])
 GREETING_TERMS_RX = _compile_patterns([
     "ola","oi","bom dia","boa tarde","boa noite","tudo bem","como vai","como esta",
 ])
 
 MARKETING_TERMS_RX = _compile_patterns([
+    # pt
     "newsletter","divulgacao","marketing","convite","evento","webinar","lancamento","release","oferta","promocao",
+    "desconto","descadastrar","inscreva-se","black friday",
+    # en
+    "offer","discount","promo","unsubscribe","sign up","register now","shop now","digest","black friday",
+    # es
+    "boletin","promocion","descuento","darte de baja","darse de baja","inscribete",
 ])
 GRATITUDE_TERMS_RX = _compile_patterns([
-    "obrigado","muito obrigado","agradeco","agradecimento","feliz natal","feliz ano","ano novo","parabens",
-    "gracias","thank you","thanks",
+    # pt
+    "obrigado","obrigada","muito obrigado","agradeco","agradecimento","valeu",
+    "feliz natal","feliz ano","ano novo","parabens","feliz aniversario","boas festas",
+    # en
+    "thank you","thanks","merry christmas","happy new year","happy holidays","happy birthday",
+    "congratulations","congrats",
+    # es
+    "gracias","feliz navidad","ano nuevo","felicitaciones","felicidades","feliz cumpleanos",
 ])
 RESOLVED_TERMS_RX = _compile_patterns([
-    "tudo funcionando","funcionando perfeitamente","problema resolvido","issue resolvida","resolvido",
+    # pt
+    "tudo funcionando","funcionando perfeitamente","problema resolvido","issue resolvida","resolvido","resolvida",
     "nao preciso","pode desconsiderar","pode cancelar","cancelar solicitacao","cancelada","cancelado",
+    "desconsiderem","desconsidere","foi encerrado","foi fechado",
+    # en
+    "has been resolved","was resolved","is resolved","disregard","has been closed","was closed",
+    # es
+    "fue resuelta","fue resuelto","ya fue resuelta","resuelta","resuelto","ignoren","fue cerrado","fue cerrada",
+])
+# "não foi resolvido", "not resolved", "no se ha resuelto": o problema continua.
+NEGATED_RESOLVED_RX = re.compile(
+    r"\b(nao|not|no|nunca|never|ainda nao|todavia no)\s+(\w+\s+){0,2}"
+    r"(resolvid[oa]|resolved|resuelt[oa]|fechad[oa]|closed|cerrad[oa])\b",
+    FLAGS,
+)
+# Avisos que dizem com todas as letras que nada precisa ser feito.
+NO_ACTION_TERMS_RX = _compile_patterns([
+    # pt
+    "fora do escritorio","ausente ate","de ferias ate","nenhuma acao necessaria","nao e necessario fazer nada",
+    "nao precisa fazer nada","enviei por engano",
+    # en
+    "out of office","out of the office","no action needed","no action required","no action is needed",
+    "sent by mistake","sent in error",
+    # es
+    "fuera de la oficina","no es necesario hacer nada","no hace falta hacer nada","lo envie por error","enviado por error",
+])
+# Comunicados e confirmações sem pedido.
+INFO_ONLY_TERMS_RX = _compile_patterns([
+    # pt
+    "comunicado","lembrete","para conhecimento","so para registro","ok, combinado","combinado","recebido",
+    "ate amanha","ate logo",
+    # en
+    "fyi","reminder","announcement","sounds good","noted","received","see you",
+    # es
+    "aviso","recordatorio","comunicado","de acuerdo","perfecto","recibido","nos vemos",
 ])
 URGENCY_TERMS_RX = _compile_patterns([
-    "urgente","urgencia","asap","o mais rapido possivel","priority","prioridade",
+    "urgente","urgencia","urgent","asap","o mais rapido possivel","priority","prioridade","lo antes posible",
 ])
 
 FOLLOWUP_TERMS_RX = [
@@ -222,9 +275,13 @@ FOLLOWUP_TERMS_RX = [
 # Padrões de erro/issue/acesso (já como regex "livre")
 ERROR_PATTERNS_RX = [
     re.compile(p, FLAGS) for p in [
-        r"\b(erro|error|bug|falha|falhou|trava|travou|crash)\b",
-        r"\b(problema|issue|incidente)\b",
-        r"\b(acessar|acesso|login|logar|autenticacao|senha|usuario)\b",
+        r"\b(erro|error|bug|falha|falhou|trava|travou|crash|crashes|crashed|falla|fallo)\b",
+        r"\b(problema|issue|incidente|incidencia)\b",
+        r"\b(acessar|acesso|login|logar|log\s+in|autenticacao|senha|usuario|acceder|acceso|contrasena|password)\b",
+        r"\b(nao\s+consigo|can'?t|cannot|unable\s+to|no\s+puedo)\b",
+        r"\b(locked|bloquead[oa])\b",
+        r"\b(is|are|esta|estan)\s+down\b|\bfora\s+do\s+ar\b|\bcaid[oa]\b",
+        r"\bse\s+cierra\b|\bfecha\s+sozinh[oa]\b",
         r"\bnao\s+funciona\b",
         r"\bnao\s+esta\s+funcionando\b",
         r"\bno\s+funciona\b",
@@ -257,6 +314,27 @@ def normalize_signals(items: list[str]) -> list[str]:
 
 def _has_issue(text_norm: str) -> bool:
     return any(rx.search(text_norm) for rx in ERROR_PATTERNS_RX)
+
+
+def _no_action_notice(text_norm: str) -> bool:
+    """Resposta automática de ausência, "nenhuma ação necessária", "enviei por engano"."""
+    return any_match(NO_ACTION_TERMS_RX, text_norm)
+
+
+def _is_resolved(text_norm: str) -> bool:
+    return any_match(RESOLVED_TERMS_RX, text_norm) and not NEGATED_RESOLVED_RX.search(text_norm)
+
+
+def has_action_intent(text_norm: str) -> bool:
+    """Há evidência de que o e-mail pede algo: problema, pedido, pergunta ou cobrança de retorno."""
+    if _no_action_notice(text_norm):
+        return False
+    return (
+        _has_issue(text_norm)
+        or any_match(REQUEST_TERMS_RX, text_norm)
+        or "?" in text_norm
+        or any(rx.search(text_norm) for rx in FOLLOWUP_TERMS_RX)
+    )
 
 # ============================================================================
 # Sinais (agora com regex)
@@ -295,7 +373,9 @@ def rule_classifier(text: str) -> Tuple[str, float, List[str]]:
 
     if score > 0.6: category = "Produtivo"
     elif score < -0.6: category = "Improdutivo"
-    else: category = "Produtivo"
+    # Sem sinal forte para nenhum lado, só é Produtivo se houver algo a fazer.
+    elif has_action_intent(text_norm): category = "Produtivo"
+    else: category = "Improdutivo"
 
     if _has_any_rx(text_norm, GRATITUDE_HINTS_RX) and not _has_any_rx(text_norm, ACTION_HINTS_RX):
         category = "Improdutivo"; conf_val = 0.80
@@ -319,6 +399,7 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
         "action_over_low_conf": False,
         "marketing_newsletter": False,
         "resolved_or_cancelled": False,
+        "info_only": False,
         "urgency_boost": False,
         "short_question_hint": False,
         "neutral_short": False,
@@ -334,12 +415,15 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
     has_request_verb = any_match(REQUEST_TERMS_RX, norm)
     has_info_term    = any_match(INFO_TERMS_RX, norm)
     has_question     = "?" in norm
-    has_issue        = _has_issue(norm)
+    no_action_notice = _no_action_notice(norm)
+    has_issue        = _has_issue(norm) and not no_action_notice
     has_followup     = any(rx.search(norm) for rx in FOLLOWUP_TERMS_RX)
 
 
 
-    has_action = has_issue or has_request_verb or (has_info_term and has_question) or has_followup
+    has_action = not no_action_notice and (
+        has_issue or has_request_verb or (has_info_term and has_question) or has_followup
+    )
     meta["issue_detected"] = has_issue
     meta["followup_detectado"] = has_followup
  
@@ -378,8 +462,15 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
             confidence = max(float(confidence or 0.0), 0.75)
         meta["marketing_newsletter"] = True
 
-    # (3) Resolvido/cancelado -> sempre Improdutivo
-    if any_match(RESOLVED_TERMS_RX, norm):
+    # (2.1) Comunicado ou confirmação sem pedido nem pergunta -> Improdutivo
+    if any_match(INFO_ONLY_TERMS_RX, norm) and not has_action and not has_question:
+        if category != "Improdutivo":
+            category = "Improdutivo"
+            confidence = max(float(confidence or 0.0), 0.70)
+        meta["info_only"] = True
+
+    # (3) Resolvido/cancelado/"nenhuma ação" -> sempre Improdutivo
+    if _is_resolved(norm) or no_action_notice:
         category = "Improdutivo"
         confidence = max(float(confidence or 0.0), 0.85)
         meta["resolved_or_cancelled"] = True
@@ -420,7 +511,7 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
     # (7) Muito curta & neutra -> Improdutivo
     neutral_short = (len(norm.split()) <= 2 and len(norm) <= 12)
     has_marketing = any_match(MARKETING_TERMS_RX, norm)
-    has_resolved  = any_match(RESOLVED_TERMS_RX, norm)
+    has_resolved  = _is_resolved(norm)
 
     if neutral_short and not (has_action or has_status_term or has_gratitude or has_marketing or has_resolved):
         category = "Improdutivo"

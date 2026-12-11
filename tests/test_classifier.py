@@ -11,6 +11,10 @@ from app.services.classifier import classify_email
         "Não recebi retorno do meu último e-mail sobre o contrato.",
         "qual o status?",
         "URGENTE: não consigo acessar o sistema",
+        "I can't log in, my account is locked.",
+        "No puedo acceder a la plataforma desde ayer.",
+        "Favor alterar o e-mail de contato da nossa conta.",
+        "O problema ainda não foi resolvido, podem olhar de novo?",
     ],
 )
 def test_emails_que_pedem_acao_sao_produtivos(texto):
@@ -26,6 +30,11 @@ def test_emails_que_pedem_acao_sao_produtivos(texto):
         "Feliz natal a todos da equipe",
         "Problema resolvido, pode desconsiderar.",
         "Convite para o nosso webinar de lançamento",
+        "Merry Christmas to the whole team!",
+        "¡Buen fin de semana a todos!",
+        "Estou fora do escritório até segunda, com acesso limitado ao e-mail.",
+        "The incident has been resolved, no action needed.",
+        "Ok, combinado.",
     ],
 )
 def test_emails_sem_acao_sao_improdutivos(texto):
