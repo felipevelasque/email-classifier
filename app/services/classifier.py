@@ -1,10 +1,12 @@
 # app/services/classifier.py
 from typing import List, Tuple, Dict, Iterable, Pattern
 from fastapi import UploadFile, HTTPException
-import io, re, requests, time
+import io, logging, re, requests, time
 from pdfminer.high_level import extract_text as pdf_extract_text
 from langdetect import detect_langs, DetectorFactory
-from app.core.settings import HF_TOKEN, HF_MODEL
+from app.core.settings import HF_TOKEN, HF_MODEL, HF_API_URL
+
+logger = logging.getLogger(__name__)
 
 DetectorFactory.seed = 0
 
@@ -30,10 +32,8 @@ def _literal_to_regex(term: str) -> Pattern:
     - Substitui espaços por \\s+ para tolerar múltiplos espaços/pontuações
     - Adiciona bordas de palavra \\b...\\b
     """
-    t = normalize(term)
-    escaped = re.escape(t)
-    escaped = re.sub(r"\s+", r"\\s+", escaped)
-    pat = rf"\b{escaped}\b"
+    words = normalize(term).split()
+    pat = r"\b" + r"\s+".join(re.escape(w) for w in words) + r"\b"
     return re.compile(pat, FLAGS)
 
 def _compile_patterns(terms: Iterable[str]) -> List[Pattern]:
@@ -54,6 +54,14 @@ _EN_WHITELIST = {"hi", "hello", "hey", "good morning", "good afternoon", "good e
 _ES_WHITELIST = {"hola", "buenas", "buenos dias", "buenas tardes", "gracias"}
 _PT_WHITELIST = {"oi", "ola", "bom dia", "boa tarde", "boa noite", "obrigado", "obrigada"}
 
+_PT_HINTS = {"esta", "nao", "funcionando", "obrigado", "prazo", "voces", "atualizacao"}
+
+
+def _has_word(norm: str, words: Iterable[str]) -> bool:
+    """True se alguma das palavras/expressões aparece como palavra inteira (não como pedaço de outra)."""
+    return any(re.search(rf"\b{re.escape(w)}\b", norm) for w in words)
+
+
 def detect_language(text: str, default: str = "pt") -> str:
     """
     Heurísticas diretas + langdetect como fallback.
@@ -67,20 +75,19 @@ def detect_language(text: str, default: str = "pt") -> str:
     norm = normalize(t)
 
     # Heurísticas diretas PT/ES
-    if "hola" in norm:
+    if _has_word(norm, ["hola"]):
         return "es"
-    if re.search(r"\bola\b", norm) and "hola" not in norm:
+    if _has_word(norm, ["ola"]):
         return "pt"
 
     # Pistas explícitas de PT (sem acento por causa de normalize)
-    PT_HINTS = ["esta", "nao", "funcionando", "obrigado", "prazo", "voces", "atualizacao"]
-    if any(h in norm for h in PT_HINTS):
+    if _has_word(norm, _PT_HINTS):
         return "pt"
 
     # Whitelists
-    if any(kw in norm for kw in _PT_WHITELIST): return "pt"
-    if any(kw in norm for kw in _ES_WHITELIST): return "es"
-    if any(kw in norm for kw in _EN_WHITELIST): return "en"
+    if _has_word(norm, _PT_WHITELIST): return "pt"
+    if _has_word(norm, _ES_WHITELIST): return "es"
+    if _has_word(norm, _EN_WHITELIST): return "en"
 
     # Fallback: langdetect
     try:
@@ -89,24 +96,12 @@ def detect_language(text: str, default: str = "pt") -> str:
         lang, prob = top.lang, float(top.prob)
 
         # Se langdetect apontar ES mas houver indícios fortes de PT, favorece PT
-        if lang == "es":
-            if re.search(r"\bola\b", norm) and "hola" not in norm:
-                return "pt"
-            if any(kw in norm for kw in _PT_WHITELIST):
-                return "pt"
-
         # Baixa confiança + frase muito curta → viés a EN se ascii
         if prob < 0.75 and len(t) <= 25 and t.isascii() and any(c.isalpha() for c in t):
-            if any(kw in norm for kw in _EN_WHITELIST):
-                return "en"
             return "en"
 
         return lang if lang in SUPPORTED else default
     except Exception:
-        if "hola" in norm: return "es"
-        if re.search(r"\bola\b", norm): return "pt"
-        if t.isascii() and any(c.isalpha() for c in t):
-            if any(kw in norm for kw in _EN_WHITELIST): return "en"
         return default
 
 # ============================================================================
@@ -136,11 +131,11 @@ def read_txt_pdf(file: UploadFile) -> str:
         try:
             with io.BytesIO(blob) as f:
                 text = pdf_extract_text(f)
-            if not text.strip():
-                raise HTTPException(422, detail="PDF sem texto (escaneado/sem OCR) ou vazio.")
-            return text
         except Exception:
             raise HTTPException(415, detail="PDF não suportado (envie PDF pesquisável).")
+        if not text.strip():
+            raise HTTPException(422, detail="PDF sem texto (escaneado/sem OCR) ou vazio.")
+        return text
 
     raise HTTPException(415, detail="Formato não suportado. Use .txt ou .pdf.")
 
@@ -238,6 +233,28 @@ ERROR_PATTERNS_RX = [
     ]
 ]
 
+STATUS_TERMS_RX = _compile_patterns(["status","prazo","andamento","update","eta","ticket"])
+SHORT_STATUS_QUESTIONS = {
+    "status","qual o status","e o status","como esta o status","status do chamado",
+    "status do ticket","e o prazo","qual o prazo",
+}
+NF_RX = re.compile(r"\bnf\b|\bnota\s+fiscal\b", FLAGS)
+
+
+def normalize_signals(items: list[str]) -> list[str]:
+    """Padroniza variações de 'obrigado', remove duplicatas e põe 'obrigado' primeiro."""
+    out = []
+    for s in items:
+        s2 = re.sub(r"\s+", " ", (s or "").strip().lower())
+        if s2 in {"muito obrigado", "obrigado!", "obrigado.", "obrigado,"}:
+            s2 = "obrigado"
+        out.append(s2)
+    dedup = list(dict.fromkeys(out))
+    if "obrigado" in dedup:
+        dedup = ["obrigado"] + [x for x in dedup if x != "obrigado"]
+    return dedup
+
+
 def _has_issue(text_norm: str) -> bool:
     return any(rx.search(text_norm) for rx in ERROR_PATTERNS_RX)
 
@@ -295,20 +312,21 @@ def rule_classifier(text: str) -> Tuple[str, float, List[str]]:
 
 def apply_overrides(norm: str, category: str, confidence: float, signals: list[str]) -> tuple[str, float, list[str], dict]:
     meta = {
+        "issue_detected": False,
+        "followup_detectado": False,
         "gratitude_no_action": False,
-        "acao_baixa_conf": False,
+        "greeting_only": False,
+        "action_over_low_conf": False,
         "marketing_newsletter": False,
         "resolved_or_cancelled": False,
         "urgency_boost": False,
         "short_question_hint": False,
-        "neutral-short": False,
+        "neutral_short": False,
         "noise_filter": [],
     }
 
     # 'nf' só vale se "nota fiscal" ou token isolado 'nf'
-    def _looks_like_nf(txt: str) -> bool:
-        return bool(_literal_to_regex("nota fiscal").search(txt) or re.search(r"\bnf\b", txt))
-    if "nf" in signals and not _looks_like_nf(norm):
+    if "nf" in signals and not NF_RX.search(norm):
         signals = [s for s in signals if s != "nf"]
         meta["noise_filter"].append("nf")
 
@@ -322,11 +340,8 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
 
 
     has_action = has_issue or has_request_verb or (has_info_term and has_question) or has_followup
-    if has_issue:
-        meta["issue_detected"] = True
-    
-    if has_followup:
-        meta["followup_detectado"] = True
+    meta["issue_detected"] = has_issue
+    meta["followup_detectado"] = has_followup
  
     # (1) Gratidão/felicitações sem pedido -> Improdutivo
     has_gratitude = any_match(GRATITUDE_TERMS_RX, norm)
@@ -350,7 +365,7 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
             if "saudacao" not in signals:
                 signals = ["saudacao"] + signals
     
-    if meta.get("followup_detectado"):
+    if meta["followup_detectado"]:
         if category != "Produtivo":
             category = "Produtivo"
         confidence = max(float(confidence or 0.0), 0.80)
@@ -383,12 +398,12 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
             signals = ["urgente"] + signals
 
     # (6) Pergunta/solicitação curta sobre status/prazo
-    status_terms_rx = _compile_patterns(["status","prazo","andamento","update","eta","ticket"])
+    status_terms_rx = STATUS_TERMS_RX
     short_len = len(norm) <= 40
     short_tokens = len(norm.split()) <= 6
     looks_like_question = (
         "?" in norm
-        or norm.strip() in {"status","qual o status","e o status","como esta o status","status do chamado","status do ticket","e o prazo","qual o prazo"}
+        or norm.strip() in SHORT_STATUS_QUESTIONS
         or any(rx.search(norm.strip()) for rx in status_terms_rx)
         or any(re.search(rf"{rx.pattern}\s+por\s+favor", norm) for rx in status_terms_rx)
         or bool(re.search(r"\b(qual|sobre|e\s*o|e\s*quanto)\b", norm))
@@ -400,20 +415,7 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
         confidence = max(float(confidence or 0.0), 0.70)
         meta["short_question_hint"] = True
 
-    # normalização de sinais
-    def _normalize_signals(items: list[str]) -> list[str]:
-        out = []
-        for s in items:
-            s2 = re.sub(r"\s+", " ", (s or "").strip().lower())
-            if s2 in {"muito obrigado", "obrigado!", "obrigado.", "obrigado,"}:
-                s2 = "obrigado"
-            out.append(s2)
-        dedup = list(dict.fromkeys(out))
-        if "obrigado" in dedup:
-            dedup = ["obrigado"] + [x for x in dedup if x != "obrigado"]
-        return dedup
-
-    signals = _normalize_signals(signals)
+    signals = normalize_signals(signals)
 
     # (7) Muito curta & neutra -> Improdutivo
     neutral_short = (len(norm.split()) <= 2 and len(norm) <= 12)
@@ -426,7 +428,7 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
         meta["neutral_short"] = True
 
     # Piso de confiança para issue produtiva
-    if meta.get("problema_detectado") and category == "Produtivo":
+    if meta["issue_detected"] and category == "Produtivo":
         confidence = max(float(confidence or 0.0), 0.80)
 
     return category, round(float(confidence), 2), signals, meta
@@ -438,7 +440,7 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
 def hf_zero_shot(text: str) -> tuple[str, float] | None:
     if not HF_TOKEN:
         return None
-    url = f"https://api-inference.huggingface.co/models/{HF_MODEL}"
+    url = f"{HF_API_URL}/{HF_MODEL}"
     headers = {"Authorization": f"Bearer {HF_TOKEN}"}
     payload = {
         "inputs": text,
@@ -460,7 +462,7 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
             return labels[0], float(scores[0])
         except Exception as e:
             if attempt == retries:
-                print(f"[HF] Falha após {retries} tentativas: {e}")
+                logger.warning("hf_falhou", extra={"tentativas": retries, "erro": str(e)})
                 return None
             time.sleep(backoff ** attempt)
 
@@ -487,26 +489,7 @@ def classify_email(content: str) -> tuple[str, float, list, dict]:
     pos_hits, neg_hits, _ = detect_signals(norm)
     signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
 
-    # filtro 'nf' ruído (pré)
-    if "nf" in signals and not (_literal_to_regex("nota fiscal").search(norm) or re.search(r"\bnf\b", norm)):
-        signals = [s for s in signals if s != "nf"]
-
-    # overrides finais
+    # overrides finais (já filtram 'nf' ruído e normalizam os sinais)
     category, confidence, signals, over_meta = apply_overrides(norm, category, confidence, signals)
-
-    # normaliza sinais final
-    def _normalize_signals_final(items: list[str]) -> list[str]:
-        normed = []
-        for s in items:
-            s2 = re.sub(r"\s+", " ", (s or "").strip().lower())
-            if s2 in {"muito obrigado","obrigado!","obrigado.","obrigado,"}:
-                s2 = "obrigado"
-            normed.append(s2)
-        dedup = list(dict.fromkeys(normed))
-        if "obrigado" in dedup:
-            dedup = ["obrigado"] + [x for x in dedup if x != "obrigado"][1:]
-        return dedup
-
-    signals = _normalize_signals_final(signals)
 
     return category, round(float(confidence), 2), signals, {"used_hf": used_hf, "overrides": over_meta}

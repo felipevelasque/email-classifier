@@ -1,7 +1,10 @@
 # app/services/replier.py
 from typing import List
 from app.core.settings import OPENAI_KEY, OPENAI_MODEL, TEMP, MAX_TOKENS
+import logging
 import time
+
+logger = logging.getLogger(__name__)
 
 # --- Prompts do sistema por idioma ---
 SYS_PROMPTS = {
@@ -133,12 +136,13 @@ def ai_reply(
                     return content
             except Exception as e:
                 if attempt == retries:
-                    print(f"[OpenAI] Falha após {retries} tentativas: {e}")
+                    logger.warning("openai_falhou", extra={"tentativas": retries, "erro": str(e)})
                     return None
                 wait = backoff ** attempt
-                print(f"[OpenAI] Tentativa {attempt} falhou, aguardando {wait}s...")
+                logger.info("openai_retry", extra={"tentativa": attempt, "espera_s": wait})
                 time.sleep(wait)
 
         return None
     except Exception:
+        logger.exception("openai_erro_inesperado")
         return None

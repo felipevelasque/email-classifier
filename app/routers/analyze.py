@@ -1,24 +1,23 @@
 # app/routers/analyze.py
 import time, math
+import logging
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
-from fastapi.responses import FileResponse
-from pathlib import Path
 
+from app.core.settings import MAX_TEXT_CHARS, MAX_UPLOAD_MB
 from app.services.classifier import read_txt_pdf, classify_email, clean_text, detect_language
 from app.services.replier import ai_reply, reply_template
 from app.schemas import AnalyzeResponse
-import logging
-logger = logging.getLogger(__name__)
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api")
 
-ROOT = Path(__file__).resolve().parents[2]
-TEMPLATES = ROOT / "templates"
-MAX_SIZE = 2 * 1024 * 1024  # 2 MB
 
+# Rota síncrona (def, não async def): as chamadas ao Hugging Face e à OpenAI são
+# bloqueantes, então o FastAPI roda a rota num thread pool e o servidor continua
+# atendendo outras requisições enquanto espera as APIs.
 @router.post("/analyze", response_model=AnalyzeResponse)
-async def analyze(
+def analyze(
     email_file: UploadFile | None = File(None),
     email_text: str | None = Form(None),
 ):
@@ -41,8 +40,8 @@ async def analyze(
         email_file.file.seek(0, 2)  # fim
         size = email_file.file.tell()
         email_file.file.seek(0)     # volta pro início
-        if size > MAX_SIZE:
-            raise HTTPException(413, detail="Arquivo muito grande. Limite: 2MB.")
+        if size > MAX_UPLOAD_MB * 1024 * 1024:
+            raise HTTPException(413, detail=f"Arquivo muito grande. Limite: {MAX_UPLOAD_MB}MB.")
 
         # lê conteúdo (422 se vazio/ilegível)
         file_text = read_txt_pdf(email_file)
@@ -60,9 +59,8 @@ async def analyze(
         # aqui sim: nem texto útil, nem arquivo válido
         raise HTTPException(400, detail="Envie um arquivo .txt/.pdf ou cole o texto do email.")
 
-    # guarda erro específico se por algum motivo ficou vazio
-    if not (content or "").strip():
-        raise HTTPException(422, detail="Entrada vazia. Envie texto e/ou arquivo com conteúdo legível.")
+    # limita o tamanho do texto analisado (e enviado às APIs externas)
+    content = content[:MAX_TEXT_CHARS]
 
 
     # --- pipeline de classificação ---
