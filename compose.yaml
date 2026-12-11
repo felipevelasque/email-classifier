@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    # As chaves são opcionais: sem o .env, o app usa só as regras e os templates.
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped

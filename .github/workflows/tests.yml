@@ -25,3 +25,21 @@ jobs:
 
       - name: Rodar os testes
         run: python -m pytest -v
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir a imagem
+        run: docker build -t email-classifier .
+
+      - name: Subir o contêiner e testar o /healthz
+        run: |
+          docker run -d --name app -p 8000:8000 email-classifier
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/healthz && exit 0
+            sleep 1
+          done
+          docker logs app
+          exit 1
