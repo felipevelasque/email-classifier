@@ -3,6 +3,7 @@
 Uso:
     python -m evaluation.evaluate          # só regras (sem APIs externas)
     python -m evaluation.evaluate --hf     # usa o Hugging Face se HF_TOKEN estiver definido
+    python -m evaluation.evaluate --conjunto teste   # mede no conjunto separado (holdout.jsonl)
 """
 from __future__ import annotations
 
@@ -14,6 +15,9 @@ from pathlib import Path
 import app.services.classifier as classifier
 
 DATASET = Path(__file__).with_name("dataset.jsonl")
+# Conjunto separado: não é usado para ajustar as regras, só para medir.
+HOLDOUT = Path(__file__).with_name("holdout.jsonl")
+CONJUNTOS = {"ajuste": DATASET, "teste": HOLDOUT}
 LABELS = ("Produtivo", "Improdutivo")
 
 
@@ -63,14 +67,19 @@ def evaluate(items: list[dict]) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--hf", action="store_true", help="usa o Hugging Face (precisa de HF_TOKEN)")
+    parser.add_argument(
+        "--conjunto", choices=sorted(CONJUNTOS), default="ajuste",
+        help="ajuste: os 90 e-mails usados para ajustar as regras; teste: os e-mails separados",
+    )
     args = parser.parse_args()
 
     if not args.hf:
         classifier.HF_TOKEN = None
 
-    report = evaluate(load_dataset())
+    report = evaluate(load_dataset(CONJUNTOS[args.conjunto]))
 
     modo = "regras + Hugging Face" if report["usou_hf"] else "só regras"
+    print(f"Conjunto: {args.conjunto}")
     print(f"Modo: {modo}")
     print(f"Acurácia: {report['acuracia']:.1%} ({report['total']} e-mails)")
     for lang, acc in report["por_idioma"].items():
