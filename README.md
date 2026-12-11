@@ -3,7 +3,7 @@
 [![Testes](https://github.com/felipevelasque/email-classifier/actions/workflows/tests.yml/badge.svg)](https://github.com/felipevelasque/email-classifier/actions/workflows/tests.yml)
 
 Aplicação web que classifica e-mails automaticamente em **Produtivo** ou **Improdutivo**, sugerindo respostas automáticas baseadas no conteúdo.  
-O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)** para oferecer alta precisão e explicabilidade.
+O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)**, e mostra os sinais que levaram a cada classificação. A acurácia medida está na seção [Avaliação](#avaliação).
 
 ---
 
@@ -121,6 +121,35 @@ O GitHub Actions roda os testes em Python 3.11 e 3.13 a cada push na `main` e em
 
 ---
 
+## Avaliação
+
+O arquivo `evaluation/dataset.jsonl` tem 90 e-mails curtos rotulados à mão: 30 em português, 30 em inglês e 30 em espanhol, com 15 Produtivos e 15 Improdutivos em cada idioma. Para medir a acurácia:
+
+```bash
+python -m evaluation.evaluate        # só regras, sem APIs externas
+python -m evaluation.evaluate --hf   # com Hugging Face, se HF_TOKEN estiver definido
+```
+
+Resultado atual, só com as regras:
+
+| | Acurácia |
+|---|---|
+| **Geral** | **68,9%** (62 de 90) |
+| Português | 80,0% |
+| Inglês | 63,3% |
+| Espanhol | 63,3% |
+
+| Classe | Precisão | Recall |
+|---|---|---|
+| Produtivo | 61,6% | 100% |
+| Improdutivo | 100% | 37,8% |
+
+Todos os erros são e-mails Improdutivos classificados como Produtivos: quando nenhuma regra decide, o classificador escolhe Produtivo. Ele erra, por exemplo, em respostas automáticas de ausência, felicitações, avisos de feriado e "desconsiderem o e-mail anterior". O script lista cada erro.
+
+Limitações: os e-mails são curtos e escritos para este conjunto, e os três idiomas têm casos parecidos. O número com o Hugging Face ainda não foi medido. O teste `tests/test_avaliacao.py` falha se o número de acertos cair abaixo do atual.
+
+---
+
 **Estrutura do projeto**
 ```
 email-classifier/
@@ -135,6 +164,9 @@ email-classifier/
 │   └── services
 │       ├── classifier.py
 │       └── replier.py
+├── evaluation
+│   ├── dataset.jsonl
+│   └── evaluate.py
 ├── examples
 │   ├── bigfile.txt
 │   ├── empty.txt
@@ -142,6 +174,7 @@ email-classifier/
 │   └── thanks.txt
 ├── tests
 │   ├── test_api.py
+│   ├── test_avaliacao.py
 │   ├── test_classifier.py
 │   ├── test_language.py
 │   └── test_replier.py
