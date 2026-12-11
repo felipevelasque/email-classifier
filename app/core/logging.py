@@ -10,8 +10,8 @@ def setup_logger():
 
     if fmt == "json":
         try:
-            from pythonjsonlogger import jsonlogger
-            formatter = jsonlogger.JsonFormatter(
+            from pythonjsonlogger.json import JsonFormatter
+            formatter = JsonFormatter(
                 "%(asctime)s %(levelname)s %(name)s %(message)s"
             )
         except Exception:
