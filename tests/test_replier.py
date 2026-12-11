@@ -1,4 +1,5 @@
 import importlib
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -8,9 +9,7 @@ import app.services.replier as replier
 from app.services.replier import ai_reply, reply_template
 
 
-@pytest.mark.parametrize(
-    "variavel", ["OPENAI_API_KEY", "OPENAI_KEY"]
-)
+@pytest.mark.parametrize("variavel", ["OPENAI_API_KEY", "OPENAI_KEY"])
 def test_le_a_chave_da_openai_das_duas_variaveis(monkeypatch, variavel):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_KEY", raising=False)
@@ -23,13 +22,12 @@ def test_le_a_chave_da_openai_das_duas_variaveis(monkeypatch, variavel):
 
 
 def test_env_example_usa_o_nome_que_o_codigo_le():
-    conteudo = open(".env.example", encoding="utf-8").read()
+    conteudo = Path(".env.example").read_text(encoding="utf-8")
     assert "OPENAI_API_KEY=" in conteudo
 
 
 @pytest.mark.parametrize(
-    "lang, trecho",
-    [("pt", "ID do chamado"), ("en", "ticket ID"), ("es", "ID del ticket")],
+    "lang, trecho", [("pt", "ID do chamado"), ("en", "ticket ID"), ("es", "ID del ticket")]
 )
 def test_template_produtivo_no_idioma_certo(lang, trecho):
     assert trecho in reply_template("Produtivo", [], lang=lang)
@@ -70,7 +68,10 @@ def _usar_fake(monkeypatch, fake):
 def test_ai_reply_usa_a_resposta_da_llm(monkeypatch):
     fake = FakeOpenAI()
     _usar_fake(monkeypatch, fake)
-    assert ai_reply("Produtivo", "o sistema caiu", ["erro"], lang="pt") == "Olá! Recebemos sua mensagem."
+    assert (
+        ai_reply("Produtivo", "o sistema caiu", ["erro"], lang="pt")
+        == "Olá! Recebemos sua mensagem."
+    )
     assert "português" in fake.kwargs["messages"][0]["content"]
 
 

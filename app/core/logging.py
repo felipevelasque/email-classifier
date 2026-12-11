@@ -1,4 +1,7 @@
-import logging, os, sys
+import logging
+import os
+import sys
+
 
 def setup_logger():
     logger = logging.getLogger()
@@ -11,19 +14,16 @@ def setup_logger():
     if fmt == "json":
         try:
             from pythonjsonlogger.json import JsonFormatter
-            formatter = JsonFormatter(
-                "%(asctime)s %(levelname)s %(name)s %(message)s"
-            )
+
+            formatter = JsonFormatter("%(asctime)s %(levelname)s %(name)s %(message)s")
         except Exception:
             # fallback para texto se lib não estiver instalada
             formatter = logging.Formatter(
-                "%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-                datefmt="%Y-%m-%d %H:%M:%S",
+                "%(asctime)s | %(levelname)s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
             )
     else:
         formatter = logging.Formatter(
-            "%(asctime)s | %(levelname)s | %(name)s | %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S",
+            "%(asctime)s | %(levelname)s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
         )
 
     handler.setFormatter(formatter)

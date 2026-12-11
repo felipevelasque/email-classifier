@@ -1,9 +1,9 @@
 # app/services/replier.py
-from typing import List
-from app.core.settings import OPENAI_KEY, OPENAI_MODEL, TEMP, MAX_TOKENS
 import logging
 import re
 import time
+
+from app.core.settings import MAX_TOKENS, OPENAI_KEY, OPENAI_MODEL, TEMP
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +41,10 @@ SYS_PROMPTS = {
     ),
 }
 
+
 def _sys_prompt(lang: str) -> str:
     return SYS_PROMPTS.get(lang, SYS_PROMPTS["pt"])
+
 
 # --- Mensagem do usuário para a LLM ---
 _EMAIL_TAG = re.compile(r"</?\s*email\s*>", re.IGNORECASE)
@@ -65,11 +67,11 @@ def _user_msg(category: str, snippet: str, signals: list[str]) -> str:
 
 
 # --- Templates localizados (fallback quando a LLM não responde) ---
-def reply_template(category: str, signals: List[str], lang: str = "pt") -> str:
+def reply_template(category: str, signals: list[str], lang: str = "pt") -> str:
     # considera variações de “anexo”
-    has_attach = any(s in signals for s in (
-        "anexo", "arquivo", "attachment", "attached", "adjunto"
-    ))
+    has_attach = any(
+        s in signals for s in ("anexo", "arquivo", "attachment", "attached", "adjunto")
+    )
 
     if lang == "en":
         if category == "Produtivo":
@@ -113,19 +115,21 @@ def reply_template(category: str, signals: List[str], lang: str = "pt") -> str:
             "Se precisar de algo, é só nos chamar."
         )
 
+
 # --- Geração com OpenAI (responde no idioma detectado) ---
 def ai_reply(
     category: str,
     snippet: str,
     signals: list[str],
     lang: str = "pt",
-    temperature: float | None = None
+    temperature: float | None = None,
 ) -> str | None:
     if not OPENAI_KEY:
         return None
 
     try:
         from openai import OpenAI
+
         client = OpenAI(api_key=OPENAI_KEY)
 
         # ajuste leve de temperatura por classe (opcional)
@@ -161,7 +165,7 @@ def ai_reply(
                 if attempt == retries:
                     logger.warning("openai_falhou", extra={"tentativas": retries, "erro": str(e)})
                     return None
-                wait = backoff ** attempt
+                wait = backoff**attempt
                 logger.info("openai_retry", extra={"tentativa": attempt, "espera_s": wait})
                 time.sleep(wait)
 

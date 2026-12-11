@@ -1,10 +1,17 @@
 # app/services/classifier.py
-from typing import List, Tuple, Dict, Iterable, Pattern
-from fastapi import UploadFile, HTTPException
-import io, logging, re, requests, time
+import io
+import logging
+import re
+import time
+from collections.abc import Iterable
+from re import Pattern
+
+import requests
+from fastapi import HTTPException, UploadFile
+from langdetect import DetectorFactory, detect_langs
 from pdfminer.high_level import extract_text as pdf_extract_text
-from langdetect import detect_langs, DetectorFactory
-from app.core.settings import HF_TOKEN, HF_MODEL, HF_API_URL
+
+from app.core.settings import HF_API_URL, HF_MODEL, HF_TOKEN
 
 logger = logging.getLogger(__name__)
 
@@ -18,12 +25,15 @@ SUPPORTED = {"pt", "en", "es"}
 
 FLAGS = re.IGNORECASE
 
+
 def normalize(text: str) -> str:
     try:
         from unidecode import unidecode
+
         return unidecode(text.lower().strip())
     except Exception:
         return text.lower()
+
 
 def _literal_to_regex(term: str) -> Pattern:
     """
@@ -36,21 +46,34 @@ def _literal_to_regex(term: str) -> Pattern:
     pat = r"\b" + r"\s+".join(re.escape(w) for w in words) + r"\b"
     return re.compile(pat, FLAGS)
 
-def _compile_patterns(terms: Iterable[str]) -> List[Pattern]:
+
+def _compile_patterns(terms: Iterable[str]) -> list[Pattern]:
     return [_literal_to_regex(t) for t in terms]
 
-def _compile_map_weights(weight_map: Dict[str, float]) -> Dict[str, Pattern]:
+
+def _compile_map_weights(weight_map: dict[str, float]) -> dict[str, Pattern]:
     """Mantém as chaves originais (para exibir nos chips), valor vira regex compilada."""
-    return {k: _literal_to_regex(k) for k in weight_map.keys()}
+    return {k: _literal_to_regex(k) for k in weight_map}
+
 
 def any_match(patterns: Iterable[Pattern], text: str) -> bool:
     return any(rx.search(text) for rx in patterns)
+
 
 # ============================================================================
 # Detecção de idioma (PT / EN / ES) com heurísticas
 # ============================================================================
 
-_EN_WHITELIST = {"hi", "hello", "hey", "good morning", "good afternoon", "good evening", "thanks", "thank you"}
+_EN_WHITELIST = {
+    "hi",
+    "hello",
+    "hey",
+    "good morning",
+    "good afternoon",
+    "good evening",
+    "thanks",
+    "thank you",
+}
 _ES_WHITELIST = {"hola", "buenas", "buenos dias", "buenas tardes", "gracias"}
 _PT_WHITELIST = {"oi", "ola", "bom dia", "boa tarde", "boa noite", "obrigado", "obrigada"}
 
@@ -85,9 +108,12 @@ def detect_language(text: str, default: str = "pt") -> str:
         return "pt"
 
     # Whitelists
-    if _has_word(norm, _PT_WHITELIST): return "pt"
-    if _has_word(norm, _ES_WHITELIST): return "es"
-    if _has_word(norm, _EN_WHITELIST): return "en"
+    if _has_word(norm, _PT_WHITELIST):
+        return "pt"
+    if _has_word(norm, _ES_WHITELIST):
+        return "es"
+    if _has_word(norm, _EN_WHITELIST):
+        return "en"
 
     # Fallback: langdetect
     try:
@@ -104,6 +130,7 @@ def detect_language(text: str, default: str = "pt") -> str:
     except Exception:
         return default
 
+
 # ============================================================================
 # Limpeza e leitura de arquivos
 # ============================================================================
@@ -111,11 +138,13 @@ def detect_language(text: str, default: str = "pt") -> str:
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 SIGN_RE = re.compile(r"(?is)(atenciosamente,.*$|kind regards,.*$|--+\s*\n.*$)")
 
+
 def clean_text(text: str) -> str:
     text = text or ""
     text = HTML_TAG_RE.sub(" ", text)
     text = SIGN_RE.sub(" ", text)
     return re.sub(r"\s+", " ", text).strip()
+
 
 def read_txt_pdf(file: UploadFile) -> str:
     name = (file.filename or "").lower()
@@ -131,18 +160,21 @@ def read_txt_pdf(file: UploadFile) -> str:
         try:
             with io.BytesIO(blob) as f:
                 text = pdf_extract_text(f)
-        except Exception:
-            raise HTTPException(415, detail="PDF não suportado (envie PDF pesquisável).")
+        except Exception as e:
+            raise HTTPException(415, detail="PDF não suportado (envie PDF pesquisável).") from e
         if not text.strip():
             raise HTTPException(422, detail="PDF sem texto (escaneado/sem OCR) ou vazio.")
         return text
 
     raise HTTPException(415, detail="Formato não suportado. Use .txt ou .pdf.")
 
+
 # ============================================================================
 # Vocabulários → regex
 # ============================================================================
 
+# Listas de vocabulário: o formatador não mexe aqui, para manter os termos agrupados.
+# fmt: off
 POS_SIGNALS = {
     "anexo": 1.4, "arquivo": 1.2, "solicitacao": 1.3, "pedido": 1.0, "status": 1.4,
     "andamento": 1.1, "atualizacao": 1.1, "erro": 1.5, "sistema": 1.0,
@@ -296,6 +328,7 @@ SHORT_STATUS_QUESTIONS = {
     "status do ticket","e o prazo","qual o prazo",
 }
 NF_RX = re.compile(r"\bnf\b|\bnota\s+fiscal\b", FLAGS)
+# fmt: on
 
 
 def normalize_signals(items: list[str]) -> list[str]:
@@ -336,29 +369,36 @@ def has_action_intent(text_norm: str) -> bool:
         or any(rx.search(text_norm) for rx in FOLLOWUP_TERMS_RX)
     )
 
+
 # ============================================================================
 # Sinais (agora com regex)
 # ============================================================================
 
-def detect_signals(text_norm: str) -> Tuple[List[str], List[str], float]:
+
+def detect_signals(text_norm: str) -> tuple[list[str], list[str], float]:
     pos_hits, neg_hits = [], []
     score = 0.0
     for key, rx in RX_POS.items():
         if rx.search(text_norm):
-            pos_hits.append(key); score += POS_SIGNALS[key]
+            pos_hits.append(key)
+            score += POS_SIGNALS[key]
     for key, rx in RX_NEG.items():
         if rx.search(text_norm):
-            neg_hits.append(key); score -= NEG_SIGNALS[key]
+            neg_hits.append(key)
+            score -= NEG_SIGNALS[key]
     return pos_hits, neg_hits, score
+
 
 # ============================================================================
 # Classificador por regras
 # ============================================================================
 
+
 def _has_any_rx(text_norm: str, patterns: Iterable[Pattern]) -> bool:
     return any(rx.search(text_norm) for rx in patterns)
 
-def rule_classifier(text: str) -> Tuple[str, float, List[str]]:
+
+def rule_classifier(text: str) -> tuple[str, float, list[str]]:
     text_clean = clean_text(text)
     text_norm = normalize(text_clean)
 
@@ -366,19 +406,26 @@ def rule_classifier(text: str) -> Tuple[str, float, List[str]]:
 
     pos_bonus = 0.0
     neg_bonus = 0.0
-    if _has_any_rx(text_norm, ACTION_HINTS_RX): pos_bonus += 0.6
-    if _has_any_rx(text_norm, FUNCTIONING_PHRASES_RX): neg_bonus += 0.8
+    if _has_any_rx(text_norm, ACTION_HINTS_RX):
+        pos_bonus += 0.6
+    if _has_any_rx(text_norm, FUNCTIONING_PHRASES_RX):
+        neg_bonus += 0.8
 
     score = base_score + pos_bonus - neg_bonus
 
-    if score > 0.6: category = "Produtivo"
-    elif score < -0.6: category = "Improdutivo"
+    if score > 0.6:
+        category = "Produtivo"
+    elif score < -0.6:
+        category = "Improdutivo"
     # Sem sinal forte para nenhum lado, só é Produtivo se houver algo a fazer.
-    elif has_action_intent(text_norm): category = "Produtivo"
-    else: category = "Improdutivo"
+    elif has_action_intent(text_norm):
+        category = "Produtivo"
+    else:
+        category = "Improdutivo"
 
     if _has_any_rx(text_norm, GRATITUDE_HINTS_RX) and not _has_any_rx(text_norm, ACTION_HINTS_RX):
-        category = "Improdutivo"; conf_val = 0.80
+        category = "Improdutivo"
+        conf_val = 0.80
     else:
         raw = abs(score)
         conf_val = 0.55 + min(raw / 6.0, 0.35)
@@ -386,11 +433,15 @@ def rule_classifier(text: str) -> Tuple[str, float, List[str]]:
     signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
     return category, round(conf_val, 2), signals
 
+
 # ============================================================================
 # Overrides finais (regex everywhere)
 # ============================================================================
 
-def apply_overrides(norm: str, category: str, confidence: float, signals: list[str]) -> tuple[str, float, list[str], dict]:
+
+def apply_overrides(
+    norm: str, category: str, confidence: float, signals: list[str]
+) -> tuple[str, float, list[str], dict]:
     meta = {
         "issue_detected": False,
         "followup_detectado": False,
@@ -413,20 +464,18 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
 
     # intenção de ação
     has_request_verb = any_match(REQUEST_TERMS_RX, norm)
-    has_info_term    = any_match(INFO_TERMS_RX, norm)
-    has_question     = "?" in norm
+    has_info_term = any_match(INFO_TERMS_RX, norm)
+    has_question = "?" in norm
     no_action_notice = _no_action_notice(norm)
-    has_issue        = _has_issue(norm) and not no_action_notice
-    has_followup     = any(rx.search(norm) for rx in FOLLOWUP_TERMS_RX)
-
-
+    has_issue = _has_issue(norm) and not no_action_notice
+    has_followup = any(rx.search(norm) for rx in FOLLOWUP_TERMS_RX)
 
     has_action = not no_action_notice and (
         has_issue or has_request_verb or (has_info_term and has_question) or has_followup
     )
     meta["issue_detected"] = has_issue
     meta["followup_detectado"] = has_followup
- 
+
     # (1) Gratidão/felicitações sem pedido -> Improdutivo
     has_gratitude = any_match(GRATITUDE_TERMS_RX, norm)
     if has_gratitude and not has_action:
@@ -448,12 +497,11 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
             meta["greeting_only"] = True
             if "saudacao" not in signals:
                 signals = ["saudacao"] + signals
-    
+
     if meta["followup_detectado"]:
         if category != "Produtivo":
             category = "Produtivo"
         confidence = max(float(confidence or 0.0), 0.80)
-
 
     # (2) Marketing/newsletter/convite sem pedido -> Improdutivo
     if any_match(MARKETING_TERMS_RX, norm) and not has_action:
@@ -509,11 +557,13 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
     signals = normalize_signals(signals)
 
     # (7) Muito curta & neutra -> Improdutivo
-    neutral_short = (len(norm.split()) <= 2 and len(norm) <= 12)
+    neutral_short = len(norm.split()) <= 2 and len(norm) <= 12
     has_marketing = any_match(MARKETING_TERMS_RX, norm)
-    has_resolved  = _is_resolved(norm)
+    has_resolved = _is_resolved(norm)
 
-    if neutral_short and not (has_action or has_status_term or has_gratitude or has_marketing or has_resolved):
+    if neutral_short and not (
+        has_action or has_status_term or has_gratitude or has_marketing or has_resolved
+    ):
         category = "Improdutivo"
         confidence = max(float(confidence or 0.0), 0.65)
         meta["neutral_short"] = True
@@ -524,9 +574,11 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
 
     return category, round(float(confidence), 2), signals, meta
 
+
 # ============================================================================
 # HF zero-shot
 # ============================================================================
+
 
 def hf_zero_shot(text: str) -> tuple[str, float] | None:
     if not HF_TOKEN:
@@ -537,8 +589,8 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
         "inputs": text,
         "parameters": {
             "candidate_labels": ["Produtivo", "Improdutivo"],
-            "hypothesis_template": "Este email requer uma ação imediata da equipe: {}."
-        }
+            "hypothesis_template": "Este email requer uma ação imediata da equipe: {}.",
+        },
     }
     retries, backoff = 3, 2
     for attempt in range(1, retries + 1):
@@ -555,11 +607,13 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
             if attempt == retries:
                 logger.warning("hf_falhou", extra={"tentativas": retries, "erro": str(e)})
                 return None
-            time.sleep(backoff ** attempt)
+            time.sleep(backoff**attempt)
+
 
 # ============================================================================
 # Pipeline principal
 # ============================================================================
+
 
 def classify_email(content: str) -> tuple[str, float | None, list, dict]:
     """

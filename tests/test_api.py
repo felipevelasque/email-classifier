@@ -1,6 +1,5 @@
 import io
 
-import pytest
 from fastapi.testclient import TestClient
 
 import app.routers.analyze as analyze
@@ -26,7 +25,9 @@ def _pdf_em_branco() -> bytes:
     saida.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objetos) + 1))
     for off in offsets:
         saida.write(b"%010d 00000 n \n" % off)
-    saida.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objetos) + 1, xref))
+    saida.write(
+        b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objetos) + 1, xref)
+    )
     return saida.getvalue()
 
 
@@ -35,7 +36,9 @@ def test_healthz():
 
 
 def test_analisa_texto_colado():
-    r = client.post("/api/analyze", data={"email_text": "O sistema está com erro, podem verificar?"})
+    r = client.post(
+        "/api/analyze", data={"email_text": "O sistema está com erro, podem verificar?"}
+    )
     assert r.status_code == 200
     corpo = r.json()
     assert corpo["category"] == "Produtivo"
@@ -49,7 +52,7 @@ def test_analisa_texto_colado():
 
 
 def test_analisa_arquivo_txt():
-    arquivo = ("email.txt", "Muito obrigado pela ajuda!".encode(), "text/plain")
+    arquivo = ("email.txt", b"Muito obrigado pela ajuda!", "text/plain")
     r = client.post("/api/analyze", files={"email_file": arquivo})
     assert r.status_code == 200
     assert r.json()["category"] == "Improdutivo"

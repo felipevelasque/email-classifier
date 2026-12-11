@@ -5,6 +5,7 @@ Uso:
     python -m evaluation.evaluate --hf     # usa o Hugging Face se HF_TOKEN estiver definido
     python -m evaluation.evaluate --conjunto teste   # mede no conjunto separado (holdout.jsonl)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -66,9 +67,13 @@ def evaluate(items: list[dict]) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--hf", action="store_true", help="usa o Hugging Face (precisa de HF_TOKEN)")
     parser.add_argument(
-        "--conjunto", choices=sorted(CONJUNTOS), default="ajuste",
+        "--hf", action="store_true", help="usa o Hugging Face (precisa de HF_TOKEN)"
+    )
+    parser.add_argument(
+        "--conjunto",
+        choices=sorted(CONJUNTOS),
+        default="ajuste",
         help="ajuste: os 90 e-mails usados para ajustar as regras; teste: os e-mails separados",
     )
     args = parser.parse_args()
@@ -85,7 +90,9 @@ def main() -> None:
     for lang, acc in report["por_idioma"].items():
         print(f"  {lang}: {acc:.1%}")
     for label, m in report["por_classe"].items():
-        print(f"{label}: precisão {m['precisao']:.1%}, recall {m['recall']:.1%} ({m['total']} e-mails)")
+        print(
+            f"{label}: precisão {m['precisao']:.1%}, recall {m['recall']:.1%} ({m['total']} e-mails)"
+        )
     print("Matriz de confusão (real -> previsto):")
     for k, v in report["confusao"].items():
         print(f"  {k}: {v}")

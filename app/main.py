@@ -1,6 +1,7 @@
 import time
-from pathlib import Path
 from contextlib import asynccontextmanager
+from pathlib import Path
+
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,6 +15,7 @@ TEMPLATES = ROOT / "templates"
 
 logger = setup_logger()
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("app_startup")
@@ -22,13 +24,16 @@ async def lifespan(app: FastAPI):
     finally:
         logger.info("app_shutdown")
 
+
 app = FastAPI(title="Email Auto Classifier", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 
-# Health check 
+
+# Health check
 @app.get("/healthz")
 async def healthz():
     return {"ok": True}
+
 
 # Home (UI)
 @app.get("/")
@@ -39,13 +44,20 @@ async def home():
 # API
 app.include_router(analyze_router)
 
+
 # (opcional) access log
 @app.middleware("http")
 async def access_log(request: Request, call_next):
     start = time.perf_counter()
     resp = await call_next(request)
     dur_ms = int((time.perf_counter() - start) * 1000)
-    logger.info("request",
-        extra={"method": request.method, "path": request.url.path,
-               "status": resp.status_code, "duration_ms": dur_ms})
+    logger.info(
+        "request",
+        extra={
+            "method": request.method,
+            "path": request.url.path,
+            "status": resp.status_code,
+            "duration_ms": dur_ms,
+        },
+    )
     return resp

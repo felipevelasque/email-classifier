@@ -4,6 +4,7 @@ Cada análise pode chamar a OpenAI, que é paga. Este limite impede que um
 mesmo cliente dispare muitas análises seguidas. Ele vale por processo: com
 vários workers ou instâncias, cada um conta separado.
 """
+
 import math
 import threading
 import time

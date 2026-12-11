@@ -1,8 +1,8 @@
 import pytest
 
-from app.core.rate_limit import limiter
 import app.services.classifier as classifier
 import app.services.replier as replier
+from app.core.rate_limit import limiter
 
 
 @pytest.fixture(autouse=True)
