@@ -5,6 +5,7 @@ import re
 import time
 from collections.abc import Iterable
 from re import Pattern
+from typing import Any
 
 import requests
 from fastapi import HTTPException, UploadFile
@@ -398,7 +399,8 @@ def _has_any_rx(text_norm: str, patterns: Iterable[Pattern]) -> bool:
     return any(rx.search(text_norm) for rx in patterns)
 
 
-def rule_classifier(text: str) -> tuple[str, float, list[str]]:
+def rule_classifier(text: str) -> tuple[str, list[str]]:
+    """Classifica pelo saldo de sinais positivos e negativos. Não calcula probabilidade."""
     text_clean = clean_text(text)
     text_norm = normalize(text_clean)
 
@@ -425,13 +427,9 @@ def rule_classifier(text: str) -> tuple[str, float, list[str]]:
 
     if _has_any_rx(text_norm, GRATITUDE_HINTS_RX) and not _has_any_rx(text_norm, ACTION_HINTS_RX):
         category = "Improdutivo"
-        conf_val = 0.80
-    else:
-        raw = abs(score)
-        conf_val = 0.55 + min(raw / 6.0, 0.35)
 
     signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
-    return category, round(conf_val, 2), signals
+    return category, signals
 
 
 # ============================================================================
@@ -439,10 +437,19 @@ def rule_classifier(text: str) -> tuple[str, float, list[str]]:
 # ============================================================================
 
 
+# Acima desta probabilidade, a categoria Improdutivo do modelo não é trocada por um pedido detectado.
+MODEL_TRUST_THRESHOLD = 0.80
+
+
 def apply_overrides(
-    norm: str, category: str, confidence: float, signals: list[str]
-) -> tuple[str, float, list[str], dict]:
-    meta = {
+    norm: str, category: str, signals: list[str], model_score: float | None = None
+) -> tuple[str, list[str], dict[str, Any]]:
+    """Ajusta a categoria com regras explícitas.
+
+    model_score é a probabilidade que o modelo deu para `category`, ou None quando a
+    categoria veio das regras.
+    """
+    meta: dict[str, Any] = {
         "issue_detected": False,
         "followup_detectado": False,
         "gratitude_no_action": False,
@@ -480,7 +487,6 @@ def apply_overrides(
     has_gratitude = any_match(GRATITUDE_TERMS_RX, norm)
     if has_gratitude and not has_action:
         category = "Improdutivo"
-        confidence = max(float(confidence or 0.0), 0.80)
         meta["gratitude_no_action"] = True
         if not any((s or "").strip().lower().startswith("obrigado") for s in signals):
             signals = ["obrigado"] + signals
@@ -490,48 +496,49 @@ def apply_overrides(
     has_well_wishes = any_match(WELL_WISHES_TERMS_RX, norm)
     token_count = len(norm.split())
 
-    if (has_greeting or has_well_wishes) and not has_action and not has_question and not has_issue:
-        if token_count <= 6 and len(norm) <= 40:
-            category = "Improdutivo"
-            confidence = max(float(confidence or 0.0), 0.80)
-            meta["greeting_only"] = True
-            if "saudacao" not in signals:
-                signals = ["saudacao"] + signals
+    is_short = token_count <= 6 and len(norm) <= 40
+    if (
+        (has_greeting or has_well_wishes)
+        and not (has_action or has_question or has_issue)
+        and is_short
+    ):
+        category = "Improdutivo"
+        meta["greeting_only"] = True
+        if "saudacao" not in signals:
+            signals = ["saudacao"] + signals
 
     if meta["followup_detectado"]:
-        if category != "Produtivo":
-            category = "Produtivo"
-        confidence = max(float(confidence or 0.0), 0.80)
+        category = "Produtivo"
 
     # (2) Marketing/newsletter/convite sem pedido -> Improdutivo
     if any_match(MARKETING_TERMS_RX, norm) and not has_action:
-        if category != "Improdutivo":
-            category = "Improdutivo"
-            confidence = max(float(confidence or 0.0), 0.75)
+        category = "Improdutivo"
         meta["marketing_newsletter"] = True
 
     # (2.1) Comunicado ou confirmação sem pedido nem pergunta -> Improdutivo
     if any_match(INFO_ONLY_TERMS_RX, norm) and not has_action and not has_question:
-        if category != "Improdutivo":
-            category = "Improdutivo"
-            confidence = max(float(confidence or 0.0), 0.70)
+        category = "Improdutivo"
         meta["info_only"] = True
 
     # (3) Resolvido/cancelado/"nenhuma ação" -> sempre Improdutivo
     if _is_resolved(norm) or no_action_notice:
         category = "Improdutivo"
-        confidence = max(float(confidence or 0.0), 0.85)
         meta["resolved_or_cancelled"] = True
 
-    # (4) Ação detectada mas modelo veio Improdutivo com baixa confiança → força Produtivo
-    if has_action and category == "Improdutivo" and float(confidence or 0.0) <= 0.80:
+    # (4) Pedido detectado vence Improdutivo, a não ser que o e-mail diga que nada precisa
+    # ser feito (3) ou que o modelo esteja seguro de que é Improdutivo.
+    model_is_sure = model_score is not None and model_score > MODEL_TRUST_THRESHOLD
+    if (
+        has_action
+        and category == "Improdutivo"
+        and not meta["resolved_or_cancelled"]
+        and not model_is_sure
+    ):
         category = "Produtivo"
-        confidence = max(float(confidence or 0.0), 0.75)
         meta["action_over_low_conf"] = True
 
-    # (5) Urgência -> boost em Produtivo
+    # (5) Urgência em e-mail Produtivo: só vira sinal
     if any_match(URGENCY_TERMS_RX, norm) and category == "Produtivo":
-        confidence = max(float(confidence or 0.0), 0.78)
         meta["urgency_boost"] = True
         if "urgente" in norm and "urgente" not in signals:
             signals = ["urgente"] + signals
@@ -551,7 +558,6 @@ def apply_overrides(
 
     if (short_len or short_tokens) and has_status_term and looks_like_question:
         category = "Produtivo"
-        confidence = max(float(confidence or 0.0), 0.70)
         meta["short_question_hint"] = True
 
     signals = normalize_signals(signals)
@@ -565,14 +571,9 @@ def apply_overrides(
         has_action or has_status_term or has_gratitude or has_marketing or has_resolved
     ):
         category = "Improdutivo"
-        confidence = max(float(confidence or 0.0), 0.65)
         meta["neutral_short"] = True
 
-    # Piso de confiança para issue produtiva
-    if meta["issue_detected"] and category == "Produtivo":
-        confidence = max(float(confidence or 0.0), 0.80)
-
-    return category, round(float(confidence), 2), signals, meta
+    return category, signals, meta
 
 
 # ============================================================================
@@ -615,7 +616,7 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
 # ============================================================================
 
 
-def classify_email(content: str) -> tuple[str, float | None, list, dict]:
+def classify_email(content: str) -> tuple[str, float | None, list[str], dict[str, Any]]:
     """
     Retorna: category, confidence, signals, meta_info
     meta_info: {"used_hf": bool, "decided_by": "modelo" | "regras", "overrides": {...}}
@@ -628,21 +629,17 @@ def classify_email(content: str) -> tuple[str, float | None, list, dict]:
     norm = normalize(text_clean)
 
     hf_result = hf_zero_shot(text_clean)
-    if hf_result:
-        category, confidence = hf_result
-        hf_label, hf_score = hf_result
-        used_hf = True
-    else:
-        category, confidence, _ = rule_classifier(content)
-        used_hf = False
+    hf_label, hf_score = hf_result if hf_result else (None, None)
+    used_hf = hf_result is not None
+    category = hf_label if hf_label else rule_classifier(content)[0]
 
     pos_hits, neg_hits, _ = detect_signals(norm)
     signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
 
     # overrides finais (já filtram 'nf' ruído e normalizam os sinais)
-    category, _, signals, over_meta = apply_overrides(norm, category, confidence, signals)
+    category, signals, over_meta = apply_overrides(norm, category, signals, model_score=hf_score)
 
-    if used_hf and category == hf_label:
+    if hf_score is not None and category == hf_label:
         decided_by, model_confidence = "modelo", round(float(hf_score), 2)
     else:
         decided_by, model_confidence = "regras", None
