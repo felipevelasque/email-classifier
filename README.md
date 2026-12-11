@@ -31,9 +31,11 @@ O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)** p
 - Detecção automática de idioma do e-mail (PT / EN / ES) com geração de resposta no idioma detectado  
 - Analisar resposta (com atalho `Ctrl+Enter` / `⌘+Enter`)  
 - Tratamento de erros com mensagens claras:  
-    - Arquivo vazio → `400 Bad Request`  
-    - Arquivo muito grande (>2MB) → `413 Arquivo muito grande`  
-    - Requisição inválida (campo errado) → `HTTP 422 Unprocessable Entity`
+    - Nenhum texto ou arquivo enviado → `400 Bad Request`  
+    - Arquivo vazio ou PDF sem texto → `422 Unprocessable Entity`  
+    - Formato não suportado ou PDF corrompido → `415 Unsupported Media Type`  
+    - Arquivo maior que o limite (`MAX_UPLOAD_MB`, padrão 2MB) → `413 Arquivo muito grande`  
+    - Requisição inválida (campo errado) → `422 Unprocessable Entity`
 
 ---
 
@@ -57,8 +59,8 @@ O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)** p
 
 1. **Clone o repositório**
 ```bash 
-git clone https://github.com/seu-usuario/email-auto-classifier.git
-cd email-auto-classifier 
+git clone https://github.com/felipevelasque/email-classifier.git
+cd email-classifier
 ```
 
 2. Crie e ative um ambiente virtual
@@ -77,11 +79,18 @@ pip3 install -r requirements.txt
 
 O projeto depende de algumas chaves de API e variáveis de configuração.  
 Para rodar **localmente**, crie um arquivo `.env` na raiz do projeto baseado no `.env.example`:
+```bash
+cp .env.example .env
 ```
-OPENAI_KEY=sk-...
-HF_TOKEN=hf_...
-HF_MODEL=facebook/bart-large-mnli
-```
+
+| Variável | Para que serve | Padrão |
+|---|---|---|
+| `OPENAI_API_KEY` | Gera as respostas com a OpenAI. Sem ela, o app usa templates prontos | — |
+| `OPENAI_MODEL` | Modelo da OpenAI | `gpt-4o-mini` |
+| `HF_API_TOKEN` | Classificação zero-shot no Hugging Face. Sem ela, o app usa só as regras | — |
+| `HF_ZEROSHOT_MODEL` | Modelo zero-shot do Hugging Face | `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` |
+| `MAX_UPLOAD_MB` | Tamanho máximo do arquivo enviado | `2` |
+| `MAX_TEXT_CHARS` | Caracteres analisados por e-mail | `50000` |
 
 5. Execute o servidor
 ```bash 
@@ -92,6 +101,19 @@ uvicorn app.main:app --reload
 ```bash 
 http://localhost:8000
 ```
+
+---
+
+## Testes
+
+Os testes usam **pytest** e não chamam as APIs externas (Hugging Face e OpenAI são substituídos por dublês):
+
+```bash
+pip3 install pytest
+python -m pytest
+```
+
+Eles cobrem a detecção de idioma, as regras de classificação, a geração de respostas (incluindo retry da OpenAI) e os códigos de erro da API.
 
 ---
 
@@ -114,6 +136,11 @@ email-classifier/
 │   ├── empty.txt
 │   ├── status.txt
 │   └── thanks.txt
+├── tests
+│   ├── test_api.py
+│   ├── test_classifier.py
+│   ├── test_language.py
+│   └── test_replier.py
 ├── requirements.txt
 ├── README.md
 ├── static
@@ -144,7 +171,7 @@ curl -s -X POST -F "email_file=@examples/thanks.txt" http://localhost:8000/api/a
 ```
 
 **Casos de erro:**<br>
-Arquivo vazio -> HTTP 400 Bad Request
+Arquivo vazio -> HTTP 422 Unprocessable Entity
 ```bash 
 curl -s -X POST -F "email_file=@examples/empty.txt" http://localhost:8000/api/analyze | jq .
 ```
