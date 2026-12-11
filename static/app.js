@@ -51,14 +51,21 @@ function bindPickButton() {
 
 function setDropzoneFile(name) {
   dropzone.classList.add('loaded');
-  dropContent.innerHTML = `
-    <div>
-      <strong>📄 ${name}</strong>
-      <div class="file-label">Arquivo selecionado</div>
-      <button type="button" id="clearFile" class="link">Remover</button>
-    </div>
-  `;
-  document.getElementById('clearFile')?.addEventListener('click', () => {
+  // O nome do arquivo vem do usuário: entra com textContent, nunca como HTML.
+  const wrapper = document.createElement('div');
+  const title = document.createElement('strong');
+  title.textContent = `📄 ${name}`;
+  const label = document.createElement('div');
+  label.className = 'file-label';
+  label.textContent = 'Arquivo selecionado';
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.id = 'clearFile';
+  clearBtn.className = 'link';
+  clearBtn.textContent = 'Remover';
+  wrapper.append(title, label, clearBtn);
+  dropContent.replaceChildren(wrapper);
+  clearBtn.addEventListener('click', () => {
     droppedFile = null;
     if (fileInput) fileInput.value = '';
     resetDropzone();

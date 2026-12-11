@@ -16,3 +16,4 @@ MAX_TOKENS = int(os.getenv("MAX_TOKENS_REPLY", "220"))
 # limites
 MAX_TEXT_CHARS = int(os.getenv("MAX_TEXT_CHARS", "50000"))  # caracteres analisados por e-mail
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "2"))        # tamanho máximo do arquivo enviado
+RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "10"))  # análises por IP por minuto (0 desliga)
