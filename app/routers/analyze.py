@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.core.rate_limit import rate_limit
 from app.core.settings import MAX_TEXT_CHARS, MAX_UPLOAD_MB
-from app.schemas import AnalyzeResponse
+from app.schemas import AnalyzeMeta, AnalyzeResponse
 from app.services.classifier import classify_email, clean_text, detect_language, read_txt_pdf
 from app.services.replier import ai_reply, reply_template
 
@@ -20,21 +20,18 @@ router = APIRouter(prefix="/api")
 # bloqueantes, então o FastAPI roda a rota num thread pool e o servidor continua
 # atendendo outras requisições enquanto espera as APIs.
 @router.post("/analyze", response_model=AnalyzeResponse, dependencies=[Depends(rate_limit)])
-def analyze(email_file: UploadFile | None = File(None), email_text: str | None = Form(None)):
+def analyze(
+    email_file: UploadFile | None = File(None), email_text: str | None = Form(None)
+) -> AnalyzeResponse:
     start = time.perf_counter()
 
     # --- normaliza texto colado ---
     raw_text = (email_text or "").strip()
 
     # --- validação de arquivo: pode vir o campo sem arquivo real ---
-    has_real_file = bool(
-        email_file
-        and getattr(email_file, "filename", "")  # pode vir "" em alguns clientes
-        and email_file.filename.strip()
-    )
-
+    # (alguns clientes mandam o campo com filename vazio)
     file_text = ""
-    if has_real_file:
+    if email_file is not None and (email_file.filename or "").strip():
         # mede tamanho
         email_file.file.seek(0, 2)  # fim
         size = email_file.file.tell()
@@ -93,16 +90,16 @@ def analyze(email_file: UploadFile | None = File(None), email_text: str | None =
 
     # --- meta ---
     elapsed_ms = max(1, math.ceil((time.perf_counter() - start) * 1000))
-    meta = {
-        "language": lang,
-        "signals": signals,
-        "used_hf": info.get("used_hf", False),
-        "decided_by": info.get("decided_by", "regras"),
-        "used_openai": used_openai,
-        "fallbacks": fallbacks,
-        "overrides": info.get("overrides"),
-        "elapsed_ms": elapsed_ms,
-        "output_size": len(reply_text or ""),
-    }
+    meta = AnalyzeMeta(
+        language=lang,
+        signals=signals,
+        used_hf=info.get("used_hf", False),
+        decided_by=info.get("decided_by", "regras"),
+        used_openai=used_openai,
+        fallbacks=fallbacks,
+        overrides=info.get("overrides"),
+        elapsed_ms=elapsed_ms,
+        output_size=len(reply_text or ""),
+    )
 
     return AnalyzeResponse(category=category, confidence=confidence, reply=reply_text, meta=meta)

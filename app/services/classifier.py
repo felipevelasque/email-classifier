@@ -609,6 +609,7 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
                 logger.warning("hf_falhou", extra={"tentativas": retries, "erro": str(e)})
                 return None
             time.sleep(backoff**attempt)
+    return None
 
 
 # ============================================================================

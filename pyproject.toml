@@ -3,11 +3,22 @@ target-version = "py311"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "ANN"]
 # E501: o tamanho das linhas fica a cargo do `ruff format` (textos longos e o vocabulário passam do limite).
 # B008: File(None)/Form(None)/Depends() como valor padrão é o jeito do FastAPI declarar parâmetros.
-ignore = ["B008", "E501"]
+# ANN401: Any é aceito onde o dado é um JSON livre (metadados e overrides).
+ignore = ["B008", "E501", "ANN401"]
+
+[tool.ruff.lint.per-file-ignores]
+# Type hints são exigidos no código do app e da avaliação; nos testes, não.
+"tests/**" = ["ANN"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app", "evaluation"]
 
+
+[tool.mypy]
+python_version = "3.11"
+files = ["app", "evaluation"]
+# langdetect e pdfminer não publicam tipos.
+ignore_missing_imports = true

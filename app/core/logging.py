@@ -3,7 +3,7 @@ import os
 import sys
 
 
-def setup_logger():
+def setup_logger() -> logging.Logger:
     logger = logging.getLogger()
     logger.handlers.clear()
     logger.setLevel(os.getenv("LOG_LEVEL", "INFO").upper())
@@ -15,7 +15,9 @@ def setup_logger():
         try:
             from pythonjsonlogger.json import JsonFormatter
 
-            formatter = JsonFormatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+            formatter: logging.Formatter = JsonFormatter(
+                "%(asctime)s %(levelname)s %(name)s %(message)s"
+            )
         except Exception:
             # fallback para texto se lib não estiver instalada
             formatter = logging.Formatter(

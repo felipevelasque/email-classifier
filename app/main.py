@@ -1,8 +1,9 @@
 import time
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -17,7 +18,7 @@ logger = setup_logger()
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("app_startup")
     try:
         yield
@@ -31,13 +32,13 @@ app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 
 # Health check
 @app.get("/healthz")
-async def healthz():
+async def healthz() -> dict[str, bool]:
     return {"ok": True}
 
 
 # Home (UI)
 @app.get("/")
-async def home():
+async def home() -> FileResponse:
     return FileResponse(TEMPLATES / "index.html", media_type="text/html")
 
 
@@ -47,7 +48,9 @@ app.include_router(analyze_router)
 
 # (opcional) access log
 @app.middleware("http")
-async def access_log(request: Request, call_next):
+async def access_log(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     start = time.perf_counter()
     resp = await call_next(request)
     dur_ms = int((time.perf_counter() - start) * 1000)

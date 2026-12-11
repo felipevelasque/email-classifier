@@ -18,7 +18,7 @@ WINDOW_SECONDS = 60
 
 
 class RateLimiter:
-    def __init__(self, max_requests: int, window_seconds: float = WINDOW_SECONDS):
+    def __init__(self, max_requests: int, window_seconds: float = WINDOW_SECONDS) -> None:
         self.max_requests = max_requests
         self.window = window_seconds
         self._hits: dict[str, deque[float]] = defaultdict(deque)
