@@ -1,0 +1,90 @@
+{"id": "pt-p01", "lang": "pt", "label": "Produtivo", "text": "Bom dia, o sistema está retornando erro 500 ao gerar o relatório mensal desde ontem. Podem verificar? Att, Marcos"}
+{"id": "pt-p02", "lang": "pt", "label": "Produtivo", "text": "Olá, gostaria de saber o status do chamado #4521 aberto na semana passada."}
+{"id": "pt-p03", "lang": "pt", "label": "Produtivo", "text": "Preciso de uma prorrogação do prazo de entrega do contrato para sexta-feira. É possível?"}
+{"id": "pt-p04", "lang": "pt", "label": "Produtivo", "text": "Não consigo acessar minha conta, a senha foi recusada mesmo depois da redefinição."}
+{"id": "pt-p05", "lang": "pt", "label": "Produtivo", "text": "Segue em anexo a nota fiscal. Por favor, confirmem o recebimento e a data do pagamento."}
+{"id": "pt-p06", "lang": "pt", "label": "Produtivo", "text": "Oi, o boleto de novembro veio com valor duplicado. Podem corrigir e reenviar?"}
+{"id": "pt-p07", "lang": "pt", "label": "Produtivo", "text": "Quando vocês conseguem agendar uma reunião para alinharmos a migração do banco de dados?"}
+{"id": "pt-p08", "lang": "pt", "label": "Produtivo", "text": "URGENTE: o site está fora do ar para todos os clientes."}
+{"id": "pt-p09", "lang": "pt", "label": "Produtivo", "text": "Poderiam me enviar a segunda via do contrato assinado?"}
+{"id": "pt-p10", "lang": "pt", "label": "Produtivo", "text": "Ainda não recebi resposta sobre o reembolso solicitado em 02/10. Há alguma previsão?"}
+{"id": "pt-p11", "lang": "pt", "label": "Produtivo", "text": "Bom dia! Peço que atualizem meu endereço de cobrança para Rua das Flores, 120."}
+{"id": "pt-p12", "lang": "pt", "label": "Produtivo", "text": "A integração com a API de pagamentos parou de funcionar depois da atualização de ontem. Logs em anexo."}
+{"id": "pt-p13", "lang": "pt", "label": "Produtivo", "text": "Vocês podem revisar a proposta comercial e me retornar até quarta?"}
+{"id": "pt-p14", "lang": "pt", "label": "Produtivo", "text": "Muito obrigado pelo atendimento de ontem! Aproveitando, ainda falta liberar o acesso do novo estagiário, consegue fazer hoje?"}
+{"id": "pt-p15", "lang": "pt", "label": "Produtivo", "text": "Favor cancelar a assinatura do plano Premium a partir do próximo mês."}
+{"id": "pt-i01", "lang": "pt", "label": "Improdutivo", "text": "Muito obrigado pela ajuda de ontem, deu tudo certo!"}
+{"id": "pt-i02", "lang": "pt", "label": "Improdutivo", "text": "Feliz Natal e um próspero Ano Novo a toda a equipe!"}
+{"id": "pt-i03", "lang": "pt", "label": "Improdutivo", "text": "Parabéns pelo lançamento da nova versão, ficou excelente."}
+{"id": "pt-i04", "lang": "pt", "label": "Improdutivo", "text": "Newsletter de dezembro: confira as novidades do nosso blog e as promoções da semana."}
+{"id": "pt-i05", "lang": "pt", "label": "Improdutivo", "text": "Estou fora do escritório até 15/01 com acesso limitado ao e-mail."}
+{"id": "pt-i06", "lang": "pt", "label": "Improdutivo", "text": "Pessoal, só para informar que o problema do login já foi resolvido. Não é preciso fazer nada."}
+{"id": "pt-i07", "lang": "pt", "label": "Improdutivo", "text": "Obrigada, recebido!"}
+{"id": "pt-i08", "lang": "pt", "label": "Improdutivo", "text": "Bom fim de semana a todos!"}
+{"id": "pt-i09", "lang": "pt", "label": "Improdutivo", "text": "Comunicado: o escritório estará fechado na segunda-feira por conta do feriado."}
+{"id": "pt-i10", "lang": "pt", "label": "Improdutivo", "text": "Desconsiderem o e-mail anterior, enviei por engano."}
+{"id": "pt-i11", "lang": "pt", "label": "Improdutivo", "text": "Promoção imperdível: 50% de desconto em todos os cursos só hoje! Clique aqui."}
+{"id": "pt-i12", "lang": "pt", "label": "Improdutivo", "text": "Ok, combinado. Até amanhã na reunião."}
+{"id": "pt-i13", "lang": "pt", "label": "Improdutivo", "text": "Seu pedido #88231 foi entregue. Obrigado por comprar conosco."}
+{"id": "pt-i14", "lang": "pt", "label": "Improdutivo", "text": "Parabéns pelo aniversário, Ana! Muitas felicidades."}
+{"id": "pt-i15", "lang": "pt", "label": "Improdutivo", "text": "Chamado #3310 cancelado a pedido do solicitante."}
+{"id": "en-p01", "lang": "en", "label": "Produtivo", "text": "Hi team, the checkout page throws a 404 when users click Pay. Can you look into it?"}
+{"id": "en-p02", "lang": "en", "label": "Produtivo", "text": "Could you send me an update on ticket #7781?"}
+{"id": "en-p03", "lang": "en", "label": "Produtivo", "text": "We need to extend the deadline for the security audit to next Friday. Is that OK?"}
+{"id": "en-p04", "lang": "en", "label": "Produtivo", "text": "I can't log in to the dashboard since this morning, it says my account is locked."}
+{"id": "en-p05", "lang": "en", "label": "Produtivo", "text": "Please find the invoice attached and confirm when the payment will be processed."}
+{"id": "en-p06", "lang": "en", "label": "Produtivo", "text": "I was charged twice for my subscription this month. Please refund the duplicate charge."}
+{"id": "en-p07", "lang": "en", "label": "Produtivo", "text": "Can we schedule a call this week to discuss the API migration?"}
+{"id": "en-p08", "lang": "en", "label": "Produtivo", "text": "URGENT: the production database is down."}
+{"id": "en-p09", "lang": "en", "label": "Produtivo", "text": "Please reset my password, I no longer have access to my old email."}
+{"id": "en-p10", "lang": "en", "label": "Produtivo", "text": "Following up on my request from last week about the data export, any news?"}
+{"id": "en-p11", "lang": "en", "label": "Produtivo", "text": "Kindly update the billing address on our account to 221 Baker Street."}
+{"id": "en-p12", "lang": "en", "label": "Produtivo", "text": "The mobile app crashes every time I try to upload a photo. iOS 18, version 3.2.1."}
+{"id": "en-p13", "lang": "en", "label": "Produtivo", "text": "Could you review the attached proposal and get back to me by Wednesday?"}
+{"id": "en-p14", "lang": "en", "label": "Produtivo", "text": "Thanks for the quick fix yesterday! One more thing: can you add Sarah to the project workspace?"}
+{"id": "en-p15", "lang": "en", "label": "Produtivo", "text": "Please cancel my account effective at the end of this billing cycle."}
+{"id": "en-i01", "lang": "en", "label": "Improdutivo", "text": "Thanks so much for your help, everything works now!"}
+{"id": "en-i02", "lang": "en", "label": "Improdutivo", "text": "Merry Christmas and Happy New Year to the whole team!"}
+{"id": "en-i03", "lang": "en", "label": "Improdutivo", "text": "Congratulations on the product launch, great job everyone."}
+{"id": "en-i04", "lang": "en", "label": "Improdutivo", "text": "Our weekly newsletter: 5 tips to boost your productivity. Unsubscribe anytime."}
+{"id": "en-i05", "lang": "en", "label": "Improdutivo", "text": "I am out of the office until January 15 with limited access to email."}
+{"id": "en-i06", "lang": "en", "label": "Improdutivo", "text": "FYI, the outage has been resolved, no action needed on your side."}
+{"id": "en-i07", "lang": "en", "label": "Improdutivo", "text": "Got it, thanks!"}
+{"id": "en-i08", "lang": "en", "label": "Improdutivo", "text": "Have a great weekend, everyone!"}
+{"id": "en-i09", "lang": "en", "label": "Improdutivo", "text": "Reminder: the office will be closed on Monday for the holiday."}
+{"id": "en-i10", "lang": "en", "label": "Improdutivo", "text": "Please disregard my previous email, it was sent by mistake."}
+{"id": "en-i11", "lang": "en", "label": "Improdutivo", "text": "Limited time offer: 50% off all plans this Black Friday! Shop now."}
+{"id": "en-i12", "lang": "en", "label": "Improdutivo", "text": "Sounds good, see you at the meeting tomorrow."}
+{"id": "en-i13", "lang": "en", "label": "Improdutivo", "text": "Your order #55120 has been delivered. Thank you for shopping with us."}
+{"id": "en-i14", "lang": "en", "label": "Improdutivo", "text": "Happy birthday, John! Wishing you all the best."}
+{"id": "en-i15", "lang": "en", "label": "Improdutivo", "text": "Ticket #9002 has been closed as requested."}
+{"id": "es-p01", "lang": "es", "label": "Produtivo", "text": "Hola, el sistema muestra un error al exportar las facturas a PDF. ¿Pueden revisarlo?"}
+{"id": "es-p02", "lang": "es", "label": "Produtivo", "text": "¿Podrían informarme el estado del ticket #1203?"}
+{"id": "es-p03", "lang": "es", "label": "Produtivo", "text": "Necesitamos ampliar el plazo de entrega del informe hasta el lunes. ¿Es posible?"}
+{"id": "es-p04", "lang": "es", "label": "Produtivo", "text": "No puedo acceder a mi cuenta, me aparece contraseña incorrecta aunque la cambié ayer."}
+{"id": "es-p05", "lang": "es", "label": "Produtivo", "text": "Adjunto la factura de octubre. Por favor, confirmen la fecha de pago."}
+{"id": "es-p06", "lang": "es", "label": "Produtivo", "text": "Me cobraron dos veces la suscripción de este mes. Solicito el reembolso."}
+{"id": "es-p07", "lang": "es", "label": "Produtivo", "text": "¿Cuándo podemos agendar una reunión para revisar el contrato?"}
+{"id": "es-p08", "lang": "es", "label": "Produtivo", "text": "URGENTE: la página web está caída para todos los usuarios."}
+{"id": "es-p09", "lang": "es", "label": "Produtivo", "text": "Por favor, envíenme una copia del contrato firmado."}
+{"id": "es-p10", "lang": "es", "label": "Produtivo", "text": "Sigo sin respuesta sobre mi solicitud de devolución del 5 de noviembre. ¿Hay novedades?"}
+{"id": "es-p11", "lang": "es", "label": "Produtivo", "text": "Les pido que actualicen mis datos de facturación con la nueva dirección de la empresa."}
+{"id": "es-p12", "lang": "es", "label": "Produtivo", "text": "La aplicación se cierra sola cada vez que intento subir un archivo."}
+{"id": "es-p13", "lang": "es", "label": "Produtivo", "text": "¿Podrían revisar el presupuesto adjunto y responderme antes del jueves?"}
+{"id": "es-p14", "lang": "es", "label": "Produtivo", "text": "¡Gracias por la ayuda de ayer! Una cosa más: ¿pueden dar de alta al nuevo empleado en el sistema?"}
+{"id": "es-p15", "lang": "es", "label": "Produtivo", "text": "Quiero cancelar mi suscripción a partir del próximo mes."}
+{"id": "es-i01", "lang": "es", "label": "Improdutivo", "text": "¡Muchas gracias por la ayuda, ya funciona todo!"}
+{"id": "es-i02", "lang": "es", "label": "Improdutivo", "text": "¡Feliz Navidad y próspero Año Nuevo a todo el equipo!"}
+{"id": "es-i03", "lang": "es", "label": "Improdutivo", "text": "Felicitaciones por el lanzamiento, quedó excelente."}
+{"id": "es-i04", "lang": "es", "label": "Improdutivo", "text": "Boletín mensual: descubre las novedades de nuestro blog. Puedes darte de baja cuando quieras."}
+{"id": "es-i05", "lang": "es", "label": "Improdutivo", "text": "Estoy fuera de la oficina hasta el 15 de enero con acceso limitado al correo."}
+{"id": "es-i06", "lang": "es", "label": "Improdutivo", "text": "Les informo que la incidencia ya fue resuelta, no es necesario hacer nada."}
+{"id": "es-i07", "lang": "es", "label": "Improdutivo", "text": "¡Recibido, gracias!"}
+{"id": "es-i08", "lang": "es", "label": "Improdutivo", "text": "¡Buen fin de semana a todos!"}
+{"id": "es-i09", "lang": "es", "label": "Improdutivo", "text": "Aviso: la oficina permanecerá cerrada el lunes por feriado."}
+{"id": "es-i10", "lang": "es", "label": "Improdutivo", "text": "Por favor, ignoren el correo anterior, lo envié por error."}
+{"id": "es-i11", "lang": "es", "label": "Improdutivo", "text": "Oferta por tiempo limitado: 50% de descuento en todos los planes. ¡Compra ya!"}
+{"id": "es-i12", "lang": "es", "label": "Improdutivo", "text": "Perfecto, nos vemos mañana en la reunión."}
+{"id": "es-i13", "lang": "es", "label": "Improdutivo", "text": "Tu pedido #40017 ha sido entregado. Gracias por tu compra."}
+{"id": "es-i14", "lang": "es", "label": "Improdutivo", "text": "¡Feliz cumpleaños, Lucía! Te deseo lo mejor."}
+{"id": "es-i15", "lang": "es", "label": "Improdutivo", "text": "El ticket #5521 fue cerrado a pedido del solicitante."}
