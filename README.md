@@ -5,6 +5,10 @@
 Aplicação web que classifica e-mails automaticamente em **Produtivo** ou **Improdutivo**, sugerindo respostas automáticas baseadas no conteúdo.  
 O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)**, e mostra os sinais que levaram a cada classificação. A acurácia medida está na seção [Avaliação](#avaliação).
 
+![Demonstração: três e-mails analisados, um problema em português (Produtivo), um agradecimento (Improdutivo) e um pedido de reembolso em inglês (Produtivo, com resposta em inglês)](docs/demo.gif)
+
+*Gravado com `docker compose up`, sem nenhuma chave: a classificação vem das regras e as respostas, dos templates.*
+
 ---
 
 ## Objetivo do Projeto
@@ -262,6 +266,8 @@ email-classifier/
 │   ├── test_language.py
 │   ├── test_rate_limit.py
 │   └── test_replier.py
+├── docs
+│   └── demo.gif
 ├── pyproject.toml
 ├── requirements.txt
 ├── requirements-dev.txt
