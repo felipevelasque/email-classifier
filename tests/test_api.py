@@ -1,9 +1,9 @@
 import io
 
-import pytest
 from fastapi.testclient import TestClient
 
 import app.routers.analyze as analyze
+import app.services.classifier as classifier
 from app.main import app
 
 client = TestClient(app)
@@ -26,7 +26,9 @@ def _pdf_em_branco() -> bytes:
     saida.write(b"xref\n0 %d\n0000000000 65535 f \n" % (len(objetos) + 1))
     for off in offsets:
         saida.write(b"%010d 00000 n \n" % off)
-    saida.write(b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objetos) + 1, xref))
+    saida.write(
+        b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objetos) + 1, xref)
+    )
     return saida.getvalue()
 
 
@@ -35,7 +37,9 @@ def test_healthz():
 
 
 def test_analisa_texto_colado():
-    r = client.post("/api/analyze", data={"email_text": "O sistema está com erro, podem verificar?"})
+    r = client.post(
+        "/api/analyze", data={"email_text": "O sistema está com erro, podem verificar?"}
+    )
     assert r.status_code == 200
     corpo = r.json()
     assert corpo["category"] == "Produtivo"
@@ -49,7 +53,7 @@ def test_analisa_texto_colado():
 
 
 def test_analisa_arquivo_txt():
-    arquivo = ("email.txt", "Muito obrigado pela ajuda!".encode(), "text/plain")
+    arquivo = ("email.txt", b"Muito obrigado pela ajuda!", "text/plain")
     r = client.post("/api/analyze", files={"email_file": arquivo})
     assert r.status_code == 200
     assert r.json()["category"] == "Improdutivo"
@@ -101,3 +105,18 @@ def test_corta_texto_acima_do_limite(monkeypatch):
     r = client.post("/api/analyze", data={"email_text": "erro " * 200})
     assert r.status_code == 200
     assert recebido["tamanho"] == 100
+
+
+def test_api_mostra_o_motivo_quando_a_llm_decide(monkeypatch):
+    from app.services.llm_classifier import LLMClassification
+
+    monkeypatch.setattr(
+        classifier,
+        "llm_classify",
+        lambda _t: LLMClassification(categoria="Improdutivo", motivo="Só agradece."),
+    )
+    corpo = client.post("/api/analyze", data={"email_text": "Valeu!"}).json()
+    assert corpo["category"] == "Improdutivo"
+    assert corpo["confidence"] is None
+    assert corpo["meta"]["decided_by"] == "llm"
+    assert corpo["meta"]["llm_reason"] == "Só agradece."

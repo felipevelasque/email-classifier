@@ -1,10 +1,19 @@
 # app/services/classifier.py
-from typing import List, Tuple, Dict, Iterable, Pattern
-from fastapi import UploadFile, HTTPException
-import io, logging, re, requests, time
+import io
+import logging
+import re
+import time
+from collections.abc import Iterable
+from re import Pattern
+from typing import Any
+
+import requests
+from fastapi import HTTPException, UploadFile
+from langdetect import DetectorFactory, detect_langs
 from pdfminer.high_level import extract_text as pdf_extract_text
-from langdetect import detect_langs, DetectorFactory
-from app.core.settings import HF_TOKEN, HF_MODEL, HF_API_URL
+
+from app.core.settings import HF_API_URL, HF_MODEL, HF_TOKEN
+from app.services.llm_classifier import llm_classify
 
 logger = logging.getLogger(__name__)
 
@@ -18,12 +27,15 @@ SUPPORTED = {"pt", "en", "es"}
 
 FLAGS = re.IGNORECASE
 
+
 def normalize(text: str) -> str:
     try:
         from unidecode import unidecode
+
         return unidecode(text.lower().strip())
     except Exception:
         return text.lower()
+
 
 def _literal_to_regex(term: str) -> Pattern:
     """
@@ -36,21 +48,34 @@ def _literal_to_regex(term: str) -> Pattern:
     pat = r"\b" + r"\s+".join(re.escape(w) for w in words) + r"\b"
     return re.compile(pat, FLAGS)
 
-def _compile_patterns(terms: Iterable[str]) -> List[Pattern]:
+
+def _compile_patterns(terms: Iterable[str]) -> list[Pattern]:
     return [_literal_to_regex(t) for t in terms]
 
-def _compile_map_weights(weight_map: Dict[str, float]) -> Dict[str, Pattern]:
+
+def _compile_map_weights(weight_map: dict[str, float]) -> dict[str, Pattern]:
     """Mantém as chaves originais (para exibir nos chips), valor vira regex compilada."""
-    return {k: _literal_to_regex(k) for k in weight_map.keys()}
+    return {k: _literal_to_regex(k) for k in weight_map}
+
 
 def any_match(patterns: Iterable[Pattern], text: str) -> bool:
     return any(rx.search(text) for rx in patterns)
+
 
 # ============================================================================
 # Detecção de idioma (PT / EN / ES) com heurísticas
 # ============================================================================
 
-_EN_WHITELIST = {"hi", "hello", "hey", "good morning", "good afternoon", "good evening", "thanks", "thank you"}
+_EN_WHITELIST = {
+    "hi",
+    "hello",
+    "hey",
+    "good morning",
+    "good afternoon",
+    "good evening",
+    "thanks",
+    "thank you",
+}
 _ES_WHITELIST = {"hola", "buenas", "buenos dias", "buenas tardes", "gracias"}
 _PT_WHITELIST = {"oi", "ola", "bom dia", "boa tarde", "boa noite", "obrigado", "obrigada"}
 
@@ -85,9 +110,12 @@ def detect_language(text: str, default: str = "pt") -> str:
         return "pt"
 
     # Whitelists
-    if _has_word(norm, _PT_WHITELIST): return "pt"
-    if _has_word(norm, _ES_WHITELIST): return "es"
-    if _has_word(norm, _EN_WHITELIST): return "en"
+    if _has_word(norm, _PT_WHITELIST):
+        return "pt"
+    if _has_word(norm, _ES_WHITELIST):
+        return "es"
+    if _has_word(norm, _EN_WHITELIST):
+        return "en"
 
     # Fallback: langdetect
     try:
@@ -104,6 +132,7 @@ def detect_language(text: str, default: str = "pt") -> str:
     except Exception:
         return default
 
+
 # ============================================================================
 # Limpeza e leitura de arquivos
 # ============================================================================
@@ -111,11 +140,13 @@ def detect_language(text: str, default: str = "pt") -> str:
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 SIGN_RE = re.compile(r"(?is)(atenciosamente,.*$|kind regards,.*$|--+\s*\n.*$)")
 
+
 def clean_text(text: str) -> str:
     text = text or ""
     text = HTML_TAG_RE.sub(" ", text)
     text = SIGN_RE.sub(" ", text)
     return re.sub(r"\s+", " ", text).strip()
+
 
 def read_txt_pdf(file: UploadFile) -> str:
     name = (file.filename or "").lower()
@@ -131,18 +162,21 @@ def read_txt_pdf(file: UploadFile) -> str:
         try:
             with io.BytesIO(blob) as f:
                 text = pdf_extract_text(f)
-        except Exception:
-            raise HTTPException(415, detail="PDF não suportado (envie PDF pesquisável).")
+        except Exception as e:
+            raise HTTPException(415, detail="PDF não suportado (envie PDF pesquisável).") from e
         if not text.strip():
             raise HTTPException(422, detail="PDF sem texto (escaneado/sem OCR) ou vazio.")
         return text
 
     raise HTTPException(415, detail="Formato não suportado. Use .txt ou .pdf.")
 
+
 # ============================================================================
 # Vocabulários → regex
 # ============================================================================
 
+# Listas de vocabulário: o formatador não mexe aqui, para manter os termos agrupados.
+# fmt: off
 POS_SIGNALS = {
     "anexo": 1.4, "arquivo": 1.2, "solicitacao": 1.3, "pedido": 1.0, "status": 1.4,
     "andamento": 1.1, "atualizacao": 1.1, "erro": 1.5, "sistema": 1.0,
@@ -296,6 +330,7 @@ SHORT_STATUS_QUESTIONS = {
     "status do ticket","e o prazo","qual o prazo",
 }
 NF_RX = re.compile(r"\bnf\b|\bnota\s+fiscal\b", FLAGS)
+# fmt: on
 
 
 def normalize_signals(items: list[str]) -> list[str]:
@@ -336,29 +371,37 @@ def has_action_intent(text_norm: str) -> bool:
         or any(rx.search(text_norm) for rx in FOLLOWUP_TERMS_RX)
     )
 
+
 # ============================================================================
 # Sinais (agora com regex)
 # ============================================================================
 
-def detect_signals(text_norm: str) -> Tuple[List[str], List[str], float]:
+
+def detect_signals(text_norm: str) -> tuple[list[str], list[str], float]:
     pos_hits, neg_hits = [], []
     score = 0.0
     for key, rx in RX_POS.items():
         if rx.search(text_norm):
-            pos_hits.append(key); score += POS_SIGNALS[key]
+            pos_hits.append(key)
+            score += POS_SIGNALS[key]
     for key, rx in RX_NEG.items():
         if rx.search(text_norm):
-            neg_hits.append(key); score -= NEG_SIGNALS[key]
+            neg_hits.append(key)
+            score -= NEG_SIGNALS[key]
     return pos_hits, neg_hits, score
+
 
 # ============================================================================
 # Classificador por regras
 # ============================================================================
 
+
 def _has_any_rx(text_norm: str, patterns: Iterable[Pattern]) -> bool:
     return any(rx.search(text_norm) for rx in patterns)
 
-def rule_classifier(text: str) -> Tuple[str, float, List[str]]:
+
+def rule_classifier(text: str) -> tuple[str, list[str]]:
+    """Classifica pelo saldo de sinais positivos e negativos. Não calcula probabilidade."""
     text_clean = clean_text(text)
     text_norm = normalize(text_clean)
 
@@ -366,32 +409,48 @@ def rule_classifier(text: str) -> Tuple[str, float, List[str]]:
 
     pos_bonus = 0.0
     neg_bonus = 0.0
-    if _has_any_rx(text_norm, ACTION_HINTS_RX): pos_bonus += 0.6
-    if _has_any_rx(text_norm, FUNCTIONING_PHRASES_RX): neg_bonus += 0.8
+    if _has_any_rx(text_norm, ACTION_HINTS_RX):
+        pos_bonus += 0.6
+    if _has_any_rx(text_norm, FUNCTIONING_PHRASES_RX):
+        neg_bonus += 0.8
 
     score = base_score + pos_bonus - neg_bonus
 
-    if score > 0.6: category = "Produtivo"
-    elif score < -0.6: category = "Improdutivo"
+    if score > 0.6:
+        category = "Produtivo"
+    elif score < -0.6:
+        category = "Improdutivo"
     # Sem sinal forte para nenhum lado, só é Produtivo se houver algo a fazer.
-    elif has_action_intent(text_norm): category = "Produtivo"
-    else: category = "Improdutivo"
+    elif has_action_intent(text_norm):
+        category = "Produtivo"
+    else:
+        category = "Improdutivo"
 
     if _has_any_rx(text_norm, GRATITUDE_HINTS_RX) and not _has_any_rx(text_norm, ACTION_HINTS_RX):
-        category = "Improdutivo"; conf_val = 0.80
-    else:
-        raw = abs(score)
-        conf_val = 0.55 + min(raw / 6.0, 0.35)
+        category = "Improdutivo"
 
     signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
-    return category, round(conf_val, 2), signals
+    return category, signals
+
 
 # ============================================================================
 # Overrides finais (regex everywhere)
 # ============================================================================
 
-def apply_overrides(norm: str, category: str, confidence: float, signals: list[str]) -> tuple[str, float, list[str], dict]:
-    meta = {
+
+# Acima desta probabilidade, a categoria Improdutivo do modelo não é trocada por um pedido detectado.
+MODEL_TRUST_THRESHOLD = 0.80
+
+
+def apply_overrides(
+    norm: str, category: str, signals: list[str], model_score: float | None = None
+) -> tuple[str, list[str], dict[str, Any]]:
+    """Ajusta a categoria com regras explícitas.
+
+    model_score é a probabilidade que o modelo deu para `category`, ou None quando a
+    categoria veio das regras.
+    """
+    meta: dict[str, Any] = {
         "issue_detected": False,
         "followup_detectado": False,
         "gratitude_no_action": False,
@@ -413,25 +472,22 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
 
     # intenção de ação
     has_request_verb = any_match(REQUEST_TERMS_RX, norm)
-    has_info_term    = any_match(INFO_TERMS_RX, norm)
-    has_question     = "?" in norm
+    has_info_term = any_match(INFO_TERMS_RX, norm)
+    has_question = "?" in norm
     no_action_notice = _no_action_notice(norm)
-    has_issue        = _has_issue(norm) and not no_action_notice
-    has_followup     = any(rx.search(norm) for rx in FOLLOWUP_TERMS_RX)
-
-
+    has_issue = _has_issue(norm) and not no_action_notice
+    has_followup = any(rx.search(norm) for rx in FOLLOWUP_TERMS_RX)
 
     has_action = not no_action_notice and (
         has_issue or has_request_verb or (has_info_term and has_question) or has_followup
     )
     meta["issue_detected"] = has_issue
     meta["followup_detectado"] = has_followup
- 
+
     # (1) Gratidão/felicitações sem pedido -> Improdutivo
     has_gratitude = any_match(GRATITUDE_TERMS_RX, norm)
     if has_gratitude and not has_action:
         category = "Improdutivo"
-        confidence = max(float(confidence or 0.0), 0.80)
         meta["gratitude_no_action"] = True
         if not any((s or "").strip().lower().startswith("obrigado") for s in signals):
             signals = ["obrigado"] + signals
@@ -441,49 +497,49 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
     has_well_wishes = any_match(WELL_WISHES_TERMS_RX, norm)
     token_count = len(norm.split())
 
-    if (has_greeting or has_well_wishes) and not has_action and not has_question and not has_issue:
-        if token_count <= 6 and len(norm) <= 40:
-            category = "Improdutivo"
-            confidence = max(float(confidence or 0.0), 0.80)
-            meta["greeting_only"] = True
-            if "saudacao" not in signals:
-                signals = ["saudacao"] + signals
-    
-    if meta["followup_detectado"]:
-        if category != "Produtivo":
-            category = "Produtivo"
-        confidence = max(float(confidence or 0.0), 0.80)
+    is_short = token_count <= 6 and len(norm) <= 40
+    if (
+        (has_greeting or has_well_wishes)
+        and not (has_action or has_question or has_issue)
+        and is_short
+    ):
+        category = "Improdutivo"
+        meta["greeting_only"] = True
+        if "saudacao" not in signals:
+            signals = ["saudacao"] + signals
 
+    if meta["followup_detectado"]:
+        category = "Produtivo"
 
     # (2) Marketing/newsletter/convite sem pedido -> Improdutivo
     if any_match(MARKETING_TERMS_RX, norm) and not has_action:
-        if category != "Improdutivo":
-            category = "Improdutivo"
-            confidence = max(float(confidence or 0.0), 0.75)
+        category = "Improdutivo"
         meta["marketing_newsletter"] = True
 
     # (2.1) Comunicado ou confirmação sem pedido nem pergunta -> Improdutivo
     if any_match(INFO_ONLY_TERMS_RX, norm) and not has_action and not has_question:
-        if category != "Improdutivo":
-            category = "Improdutivo"
-            confidence = max(float(confidence or 0.0), 0.70)
+        category = "Improdutivo"
         meta["info_only"] = True
 
     # (3) Resolvido/cancelado/"nenhuma ação" -> sempre Improdutivo
     if _is_resolved(norm) or no_action_notice:
         category = "Improdutivo"
-        confidence = max(float(confidence or 0.0), 0.85)
         meta["resolved_or_cancelled"] = True
 
-    # (4) Ação detectada mas modelo veio Improdutivo com baixa confiança → força Produtivo
-    if has_action and category == "Improdutivo" and float(confidence or 0.0) <= 0.80:
+    # (4) Pedido detectado vence Improdutivo, a não ser que o e-mail diga que nada precisa
+    # ser feito (3) ou que o modelo esteja seguro de que é Improdutivo.
+    model_is_sure = model_score is not None and model_score > MODEL_TRUST_THRESHOLD
+    if (
+        has_action
+        and category == "Improdutivo"
+        and not meta["resolved_or_cancelled"]
+        and not model_is_sure
+    ):
         category = "Produtivo"
-        confidence = max(float(confidence or 0.0), 0.75)
         meta["action_over_low_conf"] = True
 
-    # (5) Urgência -> boost em Produtivo
+    # (5) Urgência em e-mail Produtivo: só vira sinal
     if any_match(URGENCY_TERMS_RX, norm) and category == "Produtivo":
-        confidence = max(float(confidence or 0.0), 0.78)
         meta["urgency_boost"] = True
         if "urgente" in norm and "urgente" not in signals:
             signals = ["urgente"] + signals
@@ -503,30 +559,28 @@ def apply_overrides(norm: str, category: str, confidence: float, signals: list[s
 
     if (short_len or short_tokens) and has_status_term and looks_like_question:
         category = "Produtivo"
-        confidence = max(float(confidence or 0.0), 0.70)
         meta["short_question_hint"] = True
 
     signals = normalize_signals(signals)
 
     # (7) Muito curta & neutra -> Improdutivo
-    neutral_short = (len(norm.split()) <= 2 and len(norm) <= 12)
+    neutral_short = len(norm.split()) <= 2 and len(norm) <= 12
     has_marketing = any_match(MARKETING_TERMS_RX, norm)
-    has_resolved  = _is_resolved(norm)
+    has_resolved = _is_resolved(norm)
 
-    if neutral_short and not (has_action or has_status_term or has_gratitude or has_marketing or has_resolved):
+    if neutral_short and not (
+        has_action or has_status_term or has_gratitude or has_marketing or has_resolved
+    ):
         category = "Improdutivo"
-        confidence = max(float(confidence or 0.0), 0.65)
         meta["neutral_short"] = True
 
-    # Piso de confiança para issue produtiva
-    if meta["issue_detected"] and category == "Produtivo":
-        confidence = max(float(confidence or 0.0), 0.80)
+    return category, signals, meta
 
-    return category, round(float(confidence), 2), signals, meta
 
 # ============================================================================
 # HF zero-shot
 # ============================================================================
+
 
 def hf_zero_shot(text: str) -> tuple[str, float] | None:
     if not HF_TOKEN:
@@ -537,8 +591,8 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
         "inputs": text,
         "parameters": {
             "candidate_labels": ["Produtivo", "Improdutivo"],
-            "hypothesis_template": "Este email requer uma ação imediata da equipe: {}."
-        }
+            "hypothesis_template": "Este email requer uma ação imediata da equipe: {}.",
+        },
     }
     retries, backoff = 3, 2
     for attempt in range(1, retries + 1):
@@ -555,16 +609,24 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
             if attempt == retries:
                 logger.warning("hf_falhou", extra={"tentativas": retries, "erro": str(e)})
                 return None
-            time.sleep(backoff ** attempt)
+            time.sleep(backoff**attempt)
+    return None
+
 
 # ============================================================================
 # Pipeline principal
 # ============================================================================
 
-def classify_email(content: str) -> tuple[str, float | None, list, dict]:
+
+def classify_email(content: str) -> tuple[str, float | None, list[str], dict[str, Any]]:
     """
     Retorna: category, confidence, signals, meta_info
-    meta_info: {"used_hf": bool, "decided_by": "modelo" | "regras", "overrides": {...}}
+    meta_info: {"used_hf": bool, "used_llm": bool, "decided_by": "llm" | "modelo" | "regras",
+                "llm_reason": str | None, "overrides": {...} | None}
+
+    Ordem: LLM com saída estruturada (se LLM_CLASSIFIER estiver ligado), depois o
+    modelo zero-shot do Hugging Face, depois as regras. Quando a LLM decide, as
+    regras não mexem na categoria (overrides é None).
 
     confidence é a probabilidade que o modelo zero-shot deu para a categoria final.
     Quando quem decide são as regras (sem Hugging Face, ou quando uma regra troca
@@ -573,25 +635,43 @@ def classify_email(content: str) -> tuple[str, float | None, list, dict]:
     text_clean = clean_text(content)
     norm = normalize(text_clean)
 
-    hf_result = hf_zero_shot(text_clean)
-    if hf_result:
-        category, confidence = hf_result
-        hf_label, hf_score = hf_result
-        used_hf = True
-    else:
-        category, confidence, _ = rule_classifier(content)
-        used_hf = False
-
     pos_hits, neg_hits, _ = detect_signals(norm)
     signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
 
-    # overrides finais (já filtram 'nf' ruído e normalizam os sinais)
-    category, _, signals, over_meta = apply_overrides(norm, category, confidence, signals)
+    llm_result = llm_classify(text_clean)
+    if llm_result:
+        # A LLM não devolve uma probabilidade calibrada, então não há confiança.
+        return (
+            llm_result.categoria,
+            None,
+            normalize_signals(signals),
+            {
+                "used_hf": False,
+                "used_llm": True,
+                "decided_by": "llm",
+                "llm_reason": llm_result.motivo,
+                "overrides": None,
+            },
+        )
 
-    if used_hf and category == hf_label:
+    hf_result = hf_zero_shot(text_clean)
+    hf_label, hf_score = hf_result if hf_result else (None, None)
+    used_hf = hf_result is not None
+    category = hf_label if hf_label else rule_classifier(content)[0]
+
+    # overrides finais (já filtram 'nf' ruído e normalizam os sinais)
+    category, signals, over_meta = apply_overrides(norm, category, signals, model_score=hf_score)
+
+    if hf_score is not None and category == hf_label:
         decided_by, model_confidence = "modelo", round(float(hf_score), 2)
     else:
         decided_by, model_confidence = "regras", None
 
-    meta = {"used_hf": used_hf, "decided_by": decided_by, "overrides": over_meta}
+    meta = {
+        "used_hf": used_hf,
+        "used_llm": False,
+        "decided_by": decided_by,
+        "llm_reason": None,
+        "overrides": over_meta,
+    }
     return category, model_confidence, signals, meta

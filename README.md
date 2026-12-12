@@ -5,6 +5,10 @@
 Aplicação web que classifica e-mails automaticamente em **Produtivo** ou **Improdutivo**, sugerindo respostas automáticas baseadas no conteúdo.  
 O projeto combina **NLP + regras heurísticas + LLMs (OpenAI / Hugging Face)**, e mostra os sinais que levaram a cada classificação. A acurácia medida está na seção [Avaliação](#avaliação).
 
+![Demonstração: três e-mails analisados, um problema em português (Produtivo), um agradecimento (Improdutivo) e um pedido de reembolso em inglês (Produtivo, com resposta em inglês)](docs/demo.gif)
+
+*Gravado com `docker compose up`, sem nenhuma chave: a classificação vem das regras e as respostas, dos templates.*
+
 ---
 
 ## Objetivo do Projeto
@@ -91,6 +95,7 @@ cp .env.example .env
 |---|---|---|
 | `OPENAI_API_KEY` | Gera as respostas com a OpenAI. Sem ela, o app usa templates prontos | — |
 | `OPENAI_MODEL` | Modelo da OpenAI | `gpt-4o-mini` |
+| `LLM_CLASSIFIER` | Classifica com a LLM (saída estruturada) antes do Hugging Face e das regras. Precisa de `OPENAI_API_KEY` | `false` |
 | `HF_API_TOKEN` | Classificação zero-shot no Hugging Face. Sem ela, o app usa só as regras | — |
 | `HF_ZEROSHOT_MODEL` | Modelo zero-shot do Hugging Face | `MoritzLaurer/mDeBERTa-v3-base-mnli-xnli` |
 | `MAX_UPLOAD_MB` | Tamanho máximo do arquivo enviado | `2` |
@@ -122,9 +127,28 @@ A imagem roda sem root, aceita a porta pela variável `PORT` (padrão `8000`) e 
 
 ---
 
+## Classificação com LLM (opcional)
+
+Com `LLM_CLASSIFIER=true` e `OPENAI_API_KEY`, a categoria é decidida primeiro por uma LLM com **saída estruturada**: a OpenAI devolve um JSON que segue um schema estrito (`categoria` entre Produtivo e Improdutivo, mais um `motivo` curto), e o app valida a resposta com Pydantic (`app/services/llm_classifier.py`).
+
+- **Ordem:** LLM, depois o Hugging Face, depois as regras. Se a chamada falhar ou a resposta for inválida, o app passa para o próximo.
+- **Regras:** quando a LLM decide, as regras não mexem na categoria.
+- **Prompt injection:** o e-mail vai entre `<email>` e `</email>`, como na geração de respostas.
+- **Custo:** fica desligado por padrão, porque cada análise passa a fazer mais uma chamada paga.
+
+A acurácia com a LLM ainda **não foi medida**. Para medir, com a chave no `.env`:
+
+```bash
+python -m evaluation.evaluate --llm --conjunto teste
+```
+
+---
+
 ## Confiança
 
 A resposta da API traz `confidence` e `meta.decided_by`:
+
+- **`decided_by: "llm"`:** a categoria veio da LLM, e `meta.llm_reason` traz o motivo dado por ela. `confidence` é `null`, porque a LLM não devolve uma probabilidade calibrada. A interface mostra "Decidido pela LLM" e o motivo.
 
 - **`decided_by: "modelo"`:** a categoria veio do modelo zero-shot do Hugging Face, e `confidence` é a probabilidade que o modelo deu para ela.
 - **`decided_by: "regras"`:** a categoria veio das regras, porque não há `HF_API_TOKEN` ou porque uma regra trocou a categoria do modelo. Nesse caso, `confidence` é `null` e a interface mostra "Decidido pelas regras".
@@ -152,7 +176,17 @@ python -m pytest
 
 Eles cobrem a detecção de idioma, as regras de classificação, a geração de respostas (incluindo retry da OpenAI) e os códigos de erro da API.
 
-O GitHub Actions roda os testes em Python 3.11 e 3.13 a cada push na `main` e em cada pull request (`.github/workflows/tests.yml`).
+### Qualidade de código
+
+O projeto usa o **ruff** para lint e formatação e o **mypy** para checar os type hints. A configuração está em `pyproject.toml`:
+
+```bash
+ruff check .          # lint
+ruff format .         # formatação
+mypy                  # tipos (app/ e evaluation/)
+```
+
+O GitHub Actions roda os testes em Python 3.11 e 3.13, o ruff, o mypy e o build da imagem Docker a cada push na `main` e em cada pull request (`.github/workflows/tests.yml`).
 
 ---
 
@@ -166,7 +200,8 @@ Há dois conjuntos de e-mails curtos, escritos e rotulados com ajuda de IA, em p
 ```bash
 python -m evaluation.evaluate                    # conjunto de ajuste, só regras
 python -m evaluation.evaluate --conjunto teste   # conjunto de teste, só regras
-python -m evaluation.evaluate --hf               # com Hugging Face, se HF_TOKEN estiver definido
+python -m evaluation.evaluate --hf               # com Hugging Face, se HF_API_TOKEN estiver definido
+python -m evaluation.evaluate --llm              # com a LLM, se OPENAI_API_KEY estiver definida
 ```
 
 Resultado só com as regras, antes e depois do ajuste:
@@ -194,7 +229,7 @@ Os 4 erros que sobraram no conjunto de teste:
 - *"Thanks again, the fix works perfectly"*: "fix" é lido como pedido de correção.
 - *"Aviso automático: su contraseña fue cambiada… no necesita hacer nada"*: "contraseña" é lido como problema de acesso.
 
-Eles não foram corrigidos de propósito, para o conjunto de teste continuar servindo como medida. Corrigir esse tipo de caso com mais palavras é um limite das regras. Por isso o próximo passo previsto é usar uma LLM com saída estruturada, com as regras como plano B.
+Eles não foram corrigidos de propósito, para o conjunto de teste continuar servindo como medida. Corrigir esse tipo de caso com mais palavras é um limite das regras. Por isso o app tem a opção de classificar com uma LLM com saída estruturada, com as regras como plano B (veja [Classificação com LLM](#classificação-com-llm-opcional)).
 
 Limitações: os e-mails são curtos, os dois conjuntos foram escritos pela mesma fonte, e 36 e-mails dão uma medida com bastante margem de erro. O número com o Hugging Face ainda não foi medido. O teste `tests/test_avaliacao.py` falha se o número de acertos cair abaixo do atual em qualquer um dos dois conjuntos.
 
@@ -213,6 +248,7 @@ email-classifier/
 │   ├── schemas.py
 │   └── services
 │       ├── classifier.py
+│       ├── llm_classifier.py
 │       └── replier.py
 ├── evaluation
 │   ├── dataset.jsonl
@@ -230,7 +266,11 @@ email-classifier/
 │   ├── test_language.py
 │   ├── test_rate_limit.py
 │   └── test_replier.py
+├── docs
+│   └── demo.gif
+├── pyproject.toml
 ├── requirements.txt
+├── requirements-dev.txt
 ├── README.md
 ├── static
 │   ├── app.js
