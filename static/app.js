@@ -243,9 +243,8 @@ function renderResult(data) {
   const t = data.meta?.elapsed_ms ?? '—';
   const size = data.meta?.output_size ?? '—';
   meta.textContent =
-    `Usou HF: ${data.meta?.used_hf ? 'sim' : 'não'} | ` +
-    `Usou LLM: ${data.meta?.used_openai ? 'sim' : 'não'} | ` +
-    `Fallbacks: ${(data.meta?.fallbacks || []).join(', ')} | ` +
+    `Classificação: ${({ llm: 'LLM', modelo: 'Hugging Face', regras: 'regras' })[data.meta?.decided_by] || '—'} | ` +
+    `Resposta: ${data.meta?.used_openai ? 'LLM' : 'template'} | ` +
     `Tempo: ${t} ms | ` +
     `Tamanho: ${size} chars | ` +
     `Idioma: ${data.meta?.language || '—'}`;
