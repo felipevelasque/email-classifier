@@ -50,19 +50,23 @@ def _sys_prompt(lang: str) -> str:
 _EMAIL_TAG = re.compile(r"</?\s*email\s*>", re.IGNORECASE)
 
 
+def delimit_email(text: str, limit: int = 900) -> str:
+    """Põe o e-mail entre <email> e </email>, sem deixar o texto fechar o bloco."""
+    return f"<email>\n{_EMAIL_TAG.sub('', text[:limit])}\n</email>"
+
+
 def _user_msg(category: str, snippet: str, signals: list[str]) -> str:
     """Monta a mensagem com o e-mail delimitado por <email>...</email>.
 
     O texto do e-mail vem de quem usa o app e pode conter instruções para a IA
     (prompt injection). Delimitar o conteúdo e remover tags <email> de dentro
     dele impede que o texto "feche" o bloco e se passe por instrução nossa.
-    A categoria é decidida antes, pelo classificador, e não pela LLM.
+    A categoria é decidida antes, pelo classificador, e não pela LLM que escreve a resposta.
     """
-    email = _EMAIL_TAG.sub("", snippet[:900])
     return (
         f"Category: {category}\n"
         f"Signals: {', '.join(signals) if signals else 'none'}\n"
-        f"<email>\n{email}\n</email>"
+        f"{delimit_email(snippet)}"
     )
 
 

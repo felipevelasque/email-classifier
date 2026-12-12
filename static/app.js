@@ -199,8 +199,16 @@ function renderResult(data) {
   // Quando as regras decidem, não há probabilidade para mostrar.
   const hasConf = typeof data.confidence === 'number' && isFinite(data.confidence);
   const pct = hasConf ? Math.round(data.confidence * 100) : 0;
-  if (confLabel) confLabel.textContent = hasConf ? 'Confiança do modelo' : 'Decidido pelas regras';
-  if (confVal) confVal.textContent = hasConf ? `${pct}%` : '';
+  const decidedBy = data.meta?.decided_by;
+  if (confLabel) {
+    confLabel.textContent = hasConf
+      ? 'Confiança do modelo'
+      : decidedBy === 'llm' ? 'Decidido pela LLM' : 'Decidido pelas regras';
+  }
+  // Com a LLM, mostra o motivo que ela deu (como texto, nunca como HTML).
+  if (confVal) {
+    confVal.textContent = hasConf ? `${pct}%` : (decidedBy === 'llm' ? (data.meta?.llm_reason || '') : '');
+  }
   if (confBar) confBar.parentElement.classList.toggle('hidden', !hasConf);
   if (confBar) confBar.style.width = `${pct}%`;
 

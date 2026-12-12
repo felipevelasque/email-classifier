@@ -95,6 +95,8 @@ def analyze(
         signals=signals,
         used_hf=info.get("used_hf", False),
         decided_by=info.get("decided_by", "regras"),
+        used_llm=info.get("used_llm", False),
+        llm_reason=info.get("llm_reason"),
         used_openai=used_openai,
         fallbacks=fallbacks,
         overrides=info.get("overrides"),
