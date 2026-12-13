@@ -3,6 +3,7 @@
 Uso:
     python -m evaluation.evaluate          # só regras (sem APIs externas)
     python -m evaluation.evaluate --hf     # usa o Hugging Face se HF_TOKEN estiver definido
+    python -m evaluation.evaluate --llm    # usa a LLM (saída estruturada) se OPENAI_API_KEY estiver definida
     python -m evaluation.evaluate --conjunto teste   # mede no conjunto separado (holdout.jsonl)
 """
 
@@ -13,6 +14,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import app.core.settings as settings
 import app.services.classifier as classifier
 
 DATASET = Path(__file__).with_name("dataset.jsonl")
@@ -32,7 +34,7 @@ def evaluate(items: list[dict]) -> dict:
     results = []
     for item in items:
         predicted, _, _, meta = classifier.classify_email(item["text"])
-        results.append({**item, "predicted": predicted, "used_hf": meta["used_hf"]})
+        results.append({**item, "predicted": predicted, "decided_by": meta["decided_by"]})
 
     def accuracy(rows: list[dict]) -> float:
         return sum(r["predicted"] == r["label"] for r in rows) / len(rows) if rows else 0.0
@@ -60,7 +62,7 @@ def evaluate(items: list[dict]) -> dict:
         "por_idioma": per_lang,
         "por_classe": per_class,
         "confusao": {f"{t} -> {p}": v for (t, p), v in sorted(confusion.items())},
-        "usou_hf": any(r["used_hf"] for r in results),
+        "decidido_por": dict(Counter(r["decided_by"] for r in results)),
         "erros": [r for r in results if r["predicted"] != r["label"]],
     }
 
@@ -71,6 +73,11 @@ def main() -> None:
         "--hf", action="store_true", help="usa o Hugging Face (precisa de HF_TOKEN)"
     )
     parser.add_argument(
+        "--llm",
+        action="store_true",
+        help="usa a LLM com saída estruturada (precisa de OPENAI_API_KEY)",
+    )
+    parser.add_argument(
         "--conjunto",
         choices=sorted(CONJUNTOS),
         default="ajuste",
@@ -78,14 +85,20 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    # Sem as flags, mede só as regras, mesmo que o .env tenha chaves.
     if not args.hf:
         classifier.HF_TOKEN = None
+    settings.LLM_CLASSIFIER = args.llm
+    if args.llm and not settings.OPENAI_KEY:
+        parser.error("--llm precisa de OPENAI_API_KEY no ambiente ou no .env")
+    if args.hf and not classifier.HF_TOKEN:
+        parser.error("--hf precisa de HF_API_TOKEN no ambiente ou no .env")
 
     report = evaluate(load_dataset(CONJUNTOS[args.conjunto]))
 
-    modo = "regras + Hugging Face" if report["usou_hf"] else "só regras"
     print(f"Conjunto: {args.conjunto}")
-    print(f"Modo: {modo}")
+    # Mostra quem decidiu de fato: a LLM ou o Hugging Face podem falhar e cair nas regras.
+    print(f"Decidido por: {report['decidido_por']}")
     print(f"Acurácia: {report['acuracia']:.1%} ({report['total']} e-mails)")
     for lang, acc in report["por_idioma"].items():
         print(f"  {lang}: {acc:.1%}")

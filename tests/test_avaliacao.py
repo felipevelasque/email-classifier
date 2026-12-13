@@ -23,7 +23,7 @@ def test_dataset_bem_formado(conjunto):
 def test_acuracia_nao_piora():
     report = evaluate(load_dataset())
     acertos = report["total"] - len(report["erros"])
-    assert not report["usou_hf"]
+    assert report["decidido_por"] == {"regras": report["total"]}
     assert acertos >= ACERTOS_MINIMOS, f"acertos caíram para {acertos}/{report['total']}"
 
 

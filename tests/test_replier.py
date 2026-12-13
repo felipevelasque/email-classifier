@@ -104,3 +104,10 @@ def test_prompt_do_sistema_manda_ignorar_instrucoes_do_email(lang):
     from app.services.replier import SYS_PROMPTS
 
     assert "<email>" in SYS_PROMPTS[lang]
+
+
+@pytest.mark.parametrize("lang", ["pt", "en", "es"])
+@pytest.mark.parametrize("categoria", ["Produtivo", "Improdutivo"])
+def test_template_sem_markdown(lang, categoria):
+    # A resposta aparece numa caixa de texto puro: "**" apareceria literalmente.
+    assert "**" not in reply_template(categoria, [], lang=lang)

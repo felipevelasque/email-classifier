@@ -13,6 +13,7 @@ from langdetect import DetectorFactory, detect_langs
 from pdfminer.high_level import extract_text as pdf_extract_text
 
 from app.core.settings import HF_API_URL, HF_MODEL, HF_TOKEN
+from app.services.llm_classifier import llm_classify
 
 logger = logging.getLogger(__name__)
 
@@ -620,7 +621,12 @@ def hf_zero_shot(text: str) -> tuple[str, float] | None:
 def classify_email(content: str) -> tuple[str, float | None, list[str], dict[str, Any]]:
     """
     Retorna: category, confidence, signals, meta_info
-    meta_info: {"used_hf": bool, "decided_by": "modelo" | "regras", "overrides": {...}}
+    meta_info: {"used_hf": bool, "used_llm": bool, "decided_by": "llm" | "modelo" | "regras",
+                "llm_reason": str | None, "overrides": {...} | None}
+
+    Ordem: LLM com saída estruturada (se LLM_CLASSIFIER estiver ligado), depois o
+    modelo zero-shot do Hugging Face, depois as regras. Quando a LLM decide, as
+    regras não mexem na categoria (overrides é None).
 
     confidence é a probabilidade que o modelo zero-shot deu para a categoria final.
     Quando quem decide são as regras (sem Hugging Face, ou quando uma regra troca
@@ -629,13 +635,29 @@ def classify_email(content: str) -> tuple[str, float | None, list[str], dict[str
     text_clean = clean_text(content)
     norm = normalize(text_clean)
 
+    pos_hits, neg_hits, _ = detect_signals(norm)
+    signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
+
+    llm_result = llm_classify(text_clean)
+    if llm_result:
+        # A LLM não devolve uma probabilidade calibrada, então não há confiança.
+        return (
+            llm_result.categoria,
+            None,
+            normalize_signals(signals),
+            {
+                "used_hf": False,
+                "used_llm": True,
+                "decided_by": "llm",
+                "llm_reason": llm_result.motivo,
+                "overrides": None,
+            },
+        )
+
     hf_result = hf_zero_shot(text_clean)
     hf_label, hf_score = hf_result if hf_result else (None, None)
     used_hf = hf_result is not None
     category = hf_label if hf_label else rule_classifier(content)[0]
-
-    pos_hits, neg_hits, _ = detect_signals(norm)
-    signals = list(dict.fromkeys(pos_hits + neg_hits))[:8]
 
     # overrides finais (já filtram 'nf' ruído e normalizam os sinais)
     category, signals, over_meta = apply_overrides(norm, category, signals, model_score=hf_score)
@@ -645,5 +667,11 @@ def classify_email(content: str) -> tuple[str, float | None, list[str], dict[str
     else:
         decided_by, model_confidence = "regras", None
 
-    meta = {"used_hf": used_hf, "decided_by": decided_by, "overrides": over_meta}
+    meta = {
+        "used_hf": used_hf,
+        "used_llm": False,
+        "decided_by": decided_by,
+        "llm_reason": None,
+        "overrides": over_meta,
+    }
     return category, model_confidence, signals, meta

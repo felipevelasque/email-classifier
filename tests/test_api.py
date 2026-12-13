@@ -3,6 +3,7 @@ import io
 from fastapi.testclient import TestClient
 
 import app.routers.analyze as analyze
+import app.services.classifier as classifier
 from app.main import app
 
 client = TestClient(app)
@@ -104,3 +105,18 @@ def test_corta_texto_acima_do_limite(monkeypatch):
     r = client.post("/api/analyze", data={"email_text": "erro " * 200})
     assert r.status_code == 200
     assert recebido["tamanho"] == 100
+
+
+def test_api_mostra_o_motivo_quando_a_llm_decide(monkeypatch):
+    from app.services.llm_classifier import LLMClassification
+
+    monkeypatch.setattr(
+        classifier,
+        "llm_classify",
+        lambda _t: LLMClassification(categoria="Improdutivo", motivo="Só agradece."),
+    )
+    corpo = client.post("/api/analyze", data={"email_text": "Valeu!"}).json()
+    assert corpo["category"] == "Improdutivo"
+    assert corpo["confidence"] is None
+    assert corpo["meta"]["decided_by"] == "llm"
+    assert corpo["meta"]["llm_reason"] == "Só agradece."
