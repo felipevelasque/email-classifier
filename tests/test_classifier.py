@@ -102,3 +102,26 @@ def test_termos_com_mais_de_uma_palavra_dao_match(termo, texto):
     from app.services.classifier import _literal_to_regex, normalize
 
     assert _literal_to_regex(termo).search(normalize(texto))
+
+
+def test_pedido_vence_agradecimento():
+    # Antes, muitas palavras de agradecimento deixavam o e-mail Improdutivo mesmo com um pedido.
+    categoria, _, _, info = classify_email("Muito obrigado! Podem enviar o boleto?")
+    assert categoria == "Produtivo"
+    assert info["overrides"]["action_over_low_conf"] is True
+
+
+def test_pedido_vence_modelo_inseguro(monkeypatch):
+    monkeypatch.setattr(classifier, "hf_zero_shot", lambda _texto: ("Improdutivo", 0.60))
+    categoria, confianca, _, info = classify_email("Podem enviar o boleto de dezembro?")
+    assert categoria == "Produtivo"
+    assert confianca is None
+    assert info["decided_by"] == "regras"
+
+
+def test_modelo_seguro_nao_e_trocado_por_pedido(monkeypatch):
+    monkeypatch.setattr(classifier, "hf_zero_shot", lambda _texto: ("Improdutivo", 0.95))
+    categoria, confianca, _, info = classify_email("Podem enviar o boleto de dezembro?")
+    assert categoria == "Improdutivo"
+    assert confianca == 0.95
+    assert info["decided_by"] == "modelo"
